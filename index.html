@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}</style>
+<title>Here, For Now</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap">
+<style>
+:root {
+  --void: #000000;
+  --ink: #f2f1ed;
+  --ink-dim: rgba(242,241,237,.55);
+  --ink-faint: rgba(242,241,237,.28);
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; background: var(--void); color: var(--ink); overflow: hidden; }
+body { font-family: var(--serif); font-size: 15px; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+.hud { position: fixed; z-index: 3; pointer-events: none; }
+.hud * { pointer-events: auto; }
+.tl { top: calc(env(safe-area-inset-top, 0px) + 20px); left: max(20px, env(safe-area-inset-left, 0px)); }
+.tr { top: calc(env(safe-area-inset-top, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); text-align: right; }
+.bl { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); left: max(20px, env(safe-area-inset-left, 0px)); }
+.br { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); text-align: right; }
+.title { font-style: italic; font-size: 22px; }
+.count { font-size: 14px; color: var(--ink-dim); font-variant-numeric: oldstyle-nums tabular-nums; }
+.index { display: flex; gap: 14px; justify-content: flex-end; margin-top: 8px; font-size: 13px; }
+.index button { all: unset; pointer-events: auto; cursor: pointer; color: var(--ink-faint); }
+.index button.found { color: var(--ink); }
+.index button:disabled { cursor: default; }
+.index button:focus-visible, .rebuild:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+.how { color: var(--ink-faint); font-size: 13px; font-style: italic; }
+.rebuild { all: unset; pointer-events: auto; cursor: pointer; font-size: 13px; color: var(--ink-dim); }
+.rebuild:hover { color: var(--ink); }
+.label { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; font-size: 12px; line-height: 1.35; color: var(--ink-dim); transform-origin: 0 100%; will-change: transform, opacity; }
+.label b { font-weight: 400; color: var(--ink); font-style: italic; font-size: 14px; }
+.msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--ink-dim); font-style: italic; z-index: 4; }
+
+.intro { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; transition: opacity 1.2s ease; }
+.intro.leaving { opacity: 0; pointer-events: none; }
+body.intro-on .hud.tr, body.intro-on .hud.bl, body.intro-on .hud.br, body.intro-on .label { visibility: hidden; }
+body:not(.intro-on) .skip { display: none; }
+.sec { position: relative; box-sizing: border-box; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+.sec:not(.first) { padding-top: 70vh; }
+.sec { min-height: 230vh; }
+.sec.long { min-height: 360vh; }
+.sec.first { min-height: 130vh; }
+.sec.last { min-height: 200vh; }
+.para { position: sticky; top: 20vh; max-width: 31em; margin: 0; font-size: clamp(18px, 1.55vw, 22px); line-height: 1.55; color: var(--ink); }
+.para::before { content: ""; position: absolute; inset: -18% -22%; z-index: -1; background: radial-gradient(closest-side, rgba(0,0,0,.72), rgba(0,0,0,.45) 60%, transparent); pointer-events: none; }
+.sec.right .para { margin-left: auto; }
+.sec.mid .para { margin-left: auto; margin-right: auto; }
+.w { display: inline-block; will-change: transform, opacity; }
+.pull { display: block; font-style: italic; font-size: 2em; line-height: 1.08; margin: .35em 0 .4em; letter-spacing: -.005em; }
+.opener { position: sticky; top: 0; height: 100vh; display: grid; align-content: center; gap: 18px; }
+.opener h1 { font-weight: 400; font-style: italic; font-size: clamp(44px, 8vw, 112px); line-height: .95; margin: 0; max-width: 9em; text-wrap: balance; }
+.opener .cue { color: var(--ink-faint); font-style: italic; font-size: 14px; margin: 0; }
+.enter { all: unset; cursor: pointer; display: inline-block; margin-top: 1.6em; font-style: italic; font-size: 1.15em; color: var(--ink); border-bottom: 1px solid var(--ink-faint); padding-bottom: 2px; }
+.enter:hover { border-color: var(--ink); }
+.enter:focus-visible, .skip:focus-visible, .reopen:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+.skip { all: unset; position: fixed; z-index: 6; cursor: pointer; top: calc(env(safe-area-inset-top, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); font-size: 13px; font-style: italic; color: var(--ink-dim); }
+.skip:hover, .reopen:hover, .sound:hover { color: var(--ink); }
+.sound { all: unset; position: fixed; z-index: 6; cursor: pointer; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); font-size: 13px; font-style: italic; color: var(--ink-dim); }
+.sound:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+.reopen { all: unset; pointer-events: auto; cursor: pointer; font-size: 13px; color: var(--ink-dim); margin-right: 18px; }
+.coda { position: fixed; inset: 0; z-index: 8; background: #000; opacity: 0; transition: opacity 1.4s ease; }
+.coda.on { opacity: 1; }
+.coda canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; }
+.cscroll { position: fixed; inset: 0; will-change: scroll-position; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.cs { position: relative; box-sizing: border-box; min-height: 135vh; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); }
+.cs.first { min-height: 100vh; }
+.cs.photo { min-height: 170vh; }
+.cs.last { min-height: 120vh; }
+.cstick { position: sticky; top: 18vh; display: flex; gap: 6vw; align-items: flex-start; justify-content: space-between; max-width: 1180px; margin: 0 auto; }
+.cs.flip .cstick { flex-direction: row-reverse; }
+.cs.mid .cstick { justify-content: center; text-align: left; }
+.ctext { max-width: 30em; margin: 0; font-size: clamp(18px, 1.55vw, 22px); line-height: 1.6; color: var(--ink); position: relative; }
+.ctext::before { content: ""; position: absolute; inset: -20% -24%; z-index: -1; background: radial-gradient(closest-side, rgba(0,0,0,.78), rgba(0,0,0,.5) 60%, transparent); pointer-events: none; }
+.ph { display: inline; opacity: 0; transition: opacity .3s ease-out; }
+.ph.in { opacity: 1; }
+.ph { position: relative; top: 0; }
+.ph.jolt { animation: jolt .26s ease-out; }
+@keyframes jolt { 0% { top: -.18em; } 100% { top: 0; } }
+.cstick.stomp { animation: stomp .42s cubic-bezier(.2,.9,.3,1); }
+@keyframes stomp { 0% { transform: translateY(10px) scale(1.012); } 40% { transform: translateY(-3px); } 100% { transform: none; } }
+.cfig { margin: 0; flex: 0 0 auto; width: min(36vw, 460px); opacity: 0; transition: opacity .2s; }
+.cfig.in { opacity: 1; }
+.cfig img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: cover; }
+.cfig.tall { width: min(28vw, 360px); }
+.copen { position: sticky; top: 0; height: 100vh; display: grid; align-content: center; gap: 16px; max-width: 1180px; margin: 0 auto; }
+.copen h2 { font-weight: 400; font-style: italic; font-size: clamp(44px, 8vw, 112px); line-height: .95; margin: 0; }
+.copen p { color: var(--ink-faint); font-style: italic; font-size: 14px; margin: 0; }
+.cq { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.45; max-width: 24em; }
+.cback { all: unset; cursor: pointer; display: inline-block; margin-top: 1.8em; font-style: italic; font-size: 17px; color: var(--ink); border-bottom: 1px solid var(--ink-faint); padding-bottom: 2px; opacity: 0; transition: opacity 1.2s; }
+.cback.in { opacity: 1; }
+.compas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); display: flex; gap: 11px; align-items: center; pointer-events: none; }
+.compas i { width: 4px; height: 4px; border-radius: 50%; background: rgba(242,241,237,.22); transition: background .25s, transform .25s; }
+.compas i.acc { width: 6px; height: 6px; }
+.compas i.on { background: var(--ink); transform: scale(1.5); transition: none; }
+.cbtn { all: unset; position: fixed; z-index: 2; cursor: pointer; font-size: 13px; font-style: italic; color: var(--ink-dim); }
+.cbtn:hover { color: var(--ink); }
+.cbtn:focus-visible, .cback:focus-visible, .endcue button:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+.cclose { top: calc(env(safe-area-inset-top, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); }
+.cpal { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); right: max(20px, env(safe-area-inset-right, 0px)); }
+.endcue { position: fixed; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 64px); transform: translateX(-50%); opacity: 0; transition: opacity 1.6s; pointer-events: none; }
+.endcue.on { opacity: 1; pointer-events: auto; }
+.endcue button { all: unset; cursor: pointer; font-style: italic; font-size: 18px; color: var(--ink); border-bottom: 1px solid var(--ink-faint); padding-bottom: 2px; }
+.rtag { font-size: 13px; font-style: italic; color: var(--ink-dim); margin-bottom: 14px; letter-spacing: .02em; white-space: pre; }
+.rs .ctext { font-size: clamp(17px, 1.4vw, 20px); line-height: 1.62; }
+.rhole { flex: 0 0 auto; width: 42vw; }
+.refs { max-width: 46em; margin: 0 auto; padding: 16vh 0 14vh; }
+.refs h2 { font-weight: 400; font-style: italic; font-size: clamp(36px, 5vw, 64px); margin: 0 0 1.2em; }
+.refs p { font-size: 17px; line-height: 1.6; margin: 0 0 1em; padding-left: 2.2em; text-indent: -2.2em; color: var(--ink); overflow-wrap: anywhere; }
+.refs p.by { margin-top: 3em; color: var(--ink-dim); font-style: italic; text-indent: 0; padding-left: 0; }
+@media (max-width: 760px) {
+  .rhole { display: none; }
+  .cstick, .cs.flip .cstick { flex-direction: column; gap: 28px; top: 12vh; }
+  .cfig, .cfig.tall { width: 78vw; }
+  .cfig img { max-height: 42vh; }
+}
+@media (prefers-reduced-motion: reduce) { .ph { transition: none; filter: none; } .cstick.stomp, .ph.jolt { animation: none; } }
+</style>
+</head>
+<body>
+
+
+<div id="stage" aria-label="Zine spreads floating in a dark space"></div>
+<div class="msg" id="loading"></div>
+
+<div class="hud tl"><div class="title">Here, for now</div></div>
+<div class="hud tr">
+  <div class="count" id="count">1 / 7</div>
+  <div class="index" id="index" aria-label="Spreads found"></div>
+</div>
+<div class="hud bl"><div class="how" id="how">drag to look · scroll to move · touch a page</div></div>
+<div class="hud br"><button type="button" class="reopen" id="reopen">manifesto</button><button type="button" class="reopen" id="remainsOpen">what remains</button><button type="button" class="reopen" id="codaOpen">compás</button><button type="button" class="reopen" id="sourcesOpen">sources</button><button type="button" class="rebuild" id="rebuildAll">rebuild</button></div>
+
+<button type="button" class="skip" id="skip">skip to the zine</button>
+<button type="button" class="sound" id="sound" hidden>sound on</button>
+<div class="intro" id="intro">
+  <section class="sec first" data-beat="0">
+    <div class="opener">
+      <h1 class="para-like">On ephemerality in cultural planning</h1>
+      <p class="cue" style="color: var(--ink); font-size: clamp(17px, 1.6vw, 22px);">by Triana Hernandez Hasselkus and John McKiernan</p>
+      <p class="cue">scroll</p>
+    </div>
+  </section>
+  <section class="sec" data-beat="1">
+    <p class="para">When we were in Medellin last Spring, John and I encountered a break dance, rap and graffiti battle in one of the basketball courts of Comuna 13. During the day, children would play soccer, volleyball and paint murals, and at night it became a stage for people of all ages to show their finest and freshest moves to the world. It was enchanting to see how this space shifted use from one hour to the next, and also the myriad of performances that happened simultaneously.</p>
+  </section>
+  <section class="sec long right" data-beat="2">
+    <p class="para">At the back of the court, large canvases had been set up for the graffiteros to practice their designs. In the middle, an eight-year-old girl spun fearlessly on her head, battling a teenage boy and making the crowd go wild. And on the far side, a family had brought their grill and was cooking barbecue for their friends. People flowed in and out from being spectators of a performance, perhaps by grabbing a beer and sitting on the bleachers, and being part of it.</p>
+  </section>
+  <section class="sec" data-beat="3">
+    <p class="para">This fluidity is what Mikhail Bakhtin saw in the medieval carnival, a celebration with no stage and no audience, only participants. On that court, the line between watching and performing dissolved as easily as someone stepping down from the bleachers. John and I happened to be in the right place at the right time, but it wasn’t only luck. The court itself, with its open slab, its bleachers and its lights, made the night possible, and everyone in Comuna 13 knew it as a place where performance happens.</p>
+  </section>
+  <section class="sec right" data-beat="4">
+    <p class="para">Hannah Arendt, a German-American political theorist who spent her career thinking about public life, would have called these gatherings the <span class="pull">“space of appearance”:</span> a public realm that comes into being when people gather to act and be seen, and fades when they disperse. But she also knew that something so fleeting needs a durable home, a built world that holds a place for it to return to.</p>
+  </section>
+  <section class="sec last mid" data-beat="5">
+    <div class="para"><p style="margin:0">How do we build cities that make room for the ephemeral? Through case studies from around the world, this digi-zine looks at how planning, architecture, policy and art have worked together to make spontaneous encounters possible.</p>
+    <button type="button" class="enter" id="enter">enter the zine</button></div>
+  </section>
+</div>
+
+<div class="endcue" id="endcue"><button type="button">continue to what remains</button></div>
+<div class="coda" id="sources" hidden>
+  <div class="cscroll"><div class="refs">
+    <h2>Sources</h2>
+    <p>Arendt, H. (1958). <i>The human condition</i>. University of Chicago Press.</p>
+    <p>Assemble. (n.d.). <i>Folly for a flyover</i>. https://assemblestudio.co.uk/projects/folly-for-a-flyover</p>
+    <p>Bakhtin, M. (1984). <i>Rabelais and his world</i> (H. Iswolsky, Trans.). Indiana University Press. (Original work published 1965)</p>
+    <p>Bishop, P., &amp; Williams, L. (2012). <i>The temporary city</i>. Routledge.</p>
+    <p>Brannum, J. (2024, August 9). Revenue source for Under the ‘K’ Bridge Park sparks neighborhood backlash. <i>Greenpoint Star</i>. https://greenpointstar.com/2024/08/09/revenue-source-for-under-the-k-bridge-park-sparks-neighborhood-backlash/</p>
+    <p>Calduch Cervera, J., Elizondo Mata, M. F., Mendoza Pérez, L. A., González de Loza, J. R., &amp; Huerta Sanmiguel, R. (2011). Arquitectura sin planos. Plaza de toros La Petatera [Architecture without plans: La Petatera bullring]. <i>EGA Revista de Expresión Gráfica Arquitectónica</i>, (17), 128–137. https://doi.org/10.4995/ega.2011.1038</p>
+    <p>de Certeau, M. (1984). <i>The practice of everyday life</i> (S. Rendall, Trans.). University of California Press.</p>
+    <p>En Garde Arts. (n.d.). <i>About</i>. https://www.engardearts.org/about</p>
+    <p>Ferreri, M. (2021). <i>The permanence of temporary urbanism: Normalising precarity in austerity London</i>. Amsterdam University Press.</p>
+    <p>Kern, L. (2020). <i>Feminist city: Claiming space in a man-made world</i>. Verso.</p>
+    <p>Lipsky, J. (2025, May 29). How a park under NYC’s formerly most hated bridge became its coolest venue. <i>Time Out New York</i>. https://www.timeout.com/newyork/news/how-a-park-under-nycs-formerly-most-hated-bridge-became-its-coolest-venue-052925</p>
+    <p>Mendoza Pérez, L. A. (2008). <i>La Petatera, un ejemplo del espíritu del lugar, la identidad, patrimonio y su relación con los habitantes del lugar</i> [Conference paper]. 16th ICOMOS General Assembly and International Scientific Symposium, Québec, Canada. https://openarchive.icomos.org/id/eprint/203/</p>
+    <p>Morrison Foerster. (2023, March 30). <i>Empowering a local parks alliance</i>. https://www.mofo.com/resources/news/230330-empowering-a-local-parks-alliance</p>
+    <p>North Brooklyn Parks Alliance. (n.d.). <i>Open to imagination</i>. Under the K. https://underthekbridge.org/</p>
+    <p>Queens Night Market. (n.d.). <i>Queens Night Market</i>. Retrieved December 6, 2026, from https://queensnightmarket.com/</p>
+    <p>Smith, N. (1996). <i>The new urban frontier: Gentrification and the revanchist city</i>. Routledge.</p>
+    <p>Trust for Governors Island. (n.d.). <i>Public art</i>. Governors Island. Retrieved December 6, 2026, from https://www.govisland.com/things-to-do/public-art</p>
+    <p class="by">Here, for now. Triana Hernandez Hasselkus and John McKiernan, 2026.</p>
+  </div></div>
+  <button type="button" class="cbtn cclose" id="sourcesClose">back to the zine</button>
+</div>
+<div class="coda" id="remains" hidden>
+  <canvas aria-hidden="true"></canvas>
+  <div class="cscroll"></div>
+  <button type="button" class="cbtn cclose">back to the zine</button>
+</div>
+<div class="coda" id="coda" hidden>
+  <canvas aria-hidden="true"></canvas>
+  <div class="cscroll"></div>
+  <div class="compas" aria-hidden="true"></div>
+  <button type="button" class="cbtn cclose">back to the zine</button>
+  <button type="button" class="cbtn cpal">palmas on</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+(() => {
+if (!window.THREE) { document.getElementById('loading').textContent = 'The 3D library did not load. Reload the page to try again.'; return; }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (matchMedia('(pointer: coarse)').matches) document.getElementById('how').textContent = 'drag to turn and move · tap a page';
+
+const W = 1600, H = 1000;
+const MW = 400, MH = 250;
+const PW = 8, PH = 5;
+const SERIF = '"EB Garamond", Garamond, Georgia, serif';
+
+/* noise */
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s) { let t = 0, a = .5, f = 1; for (let o = 0; o < 5; o++) { t += a * vnoise(x * f, y * f, s + o * 17); f *= 2.03; a *= .5; } return t / .97; }
+
+/* paper */
+const grainTile = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); const d = g.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 150 + Math.random() * 105; d.data[i] = d.data[i+1] = d.data[i+2] = v; d.data[i+3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+})();
+function paperTexture(g, seed) {
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  const m = document.createElement('canvas'); m.width = 80; m.height = 50;
+  const mg = m.getContext('2d'), md = mg.createImageData(80, 50);
+  for (let y = 0; y < 50; y++) for (let x = 0; x < 80; x++) { const v = 215 + fbm(x * .09, y * .09, seed) * 40; const i = (y * 80 + x) * 4; md.data[i] = v; md.data[i+1] = v - 3; md.data[i+2] = v - 9; md.data[i+3] = 255; }
+  mg.putImageData(md, 0, 0);
+  g.imageSmoothingEnabled = true; g.globalAlpha = .55; g.drawImage(m, 0, 0, W, H);
+  g.globalAlpha = .22; g.fillStyle = g.createPattern(grainTile, 'repeat'); g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1;
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * W, y = Math.random() * H, len = 6 + Math.random() * 26, a = Math.random() * 6.28;
+    g.strokeStyle = `rgba(110,98,82,${.05 + Math.random() * .1})`; g.lineWidth = .5 + Math.random() * .9;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + .6) * len * .5, y + Math.sin(a + .6) * len * .5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  }
+  for (const [x0, y0, x1, y1] of [[0, 0, 60, 0], [W, 0, W - 60, 0], [0, 0, 0, 60], [0, H, 0, H - 60]]) {
+    const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(120,100,75,.22)'); gr.addColorStop(1, 'rgba(120,100,75,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  g.restore();
+}
+function deckle(g, seed, DW = W) {
+  const pts = [], inset = 16, step = 5;
+  const edge = (t, s) => inset + fbm(t * .012, s, seed) * 22 + (Math.random() - .5) * 3;
+  for (let x = 0; x <= DW; x += step) pts.push([x, edge(x, 1)]);
+  for (let y = 0; y <= H; y += step) pts.push([DW - edge(y, 2), y]);
+  for (let x = DW; x >= 0; x -= step) pts.push([x, H - edge(x, 3)]);
+  for (let y = H; y >= 0; y -= step) pts.push([edge(y, 4), y]);
+  const corner = (cx, cy, sx, sy) => { const r = 26 + hash(cx, cy, seed) * 30; return p => { const dx = (p[0] - cx) * sx, dy = (p[1] - cy) * sy; if (dx < r && dy < r) { const ox = r - dx, oy = r - dy, d = Math.hypot(ox, oy); if (d > r) { p[0] = cx + sx * (r - ox * r / d); p[1] = cy + sy * (r - oy * r / d); } } }; };
+  const cs = [corner(0, 0, 1, 1), corner(DW, 0, -1, 1), corner(DW, H, -1, -1), corner(0, H, 1, -1)];
+  for (const p of pts) cs.forEach(f => f(p));
+  const path = new Path2D(); pts.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath();
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = '#000'; g.fill(path); g.restore();
+  g.save(); g.globalCompositeOperation = 'source-atop'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,22,60,.25)'; g.filter = 'blur(4px)'; g.stroke(path); g.restore();
+  g.save(); g.globalCompositeOperation = 'destination-over';
+  for (let i = 0; i < pts.length; i += 2) {
+    if (Math.random() < .5) continue;
+    const [x, y] = pts[i], ang = Math.atan2(y - H / 2, x - DW / 2) + (Math.random() - .5) * 1.4, len = 2 + Math.random() * 7;
+    g.strokeStyle = `rgba(196,210,242,${.4 + Math.random() * .5})`; g.lineWidth = .6 + Math.random() * .8;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+  }
+  g.restore();
+}
+
+function soft(g, blur, color, fn) { g.save(); g.shadowColor = color; g.shadowBlur = blur; g.shadowOffsetX = 20000; g.translate(-20000, 0); g.fillStyle = color; g.strokeStyle = color; fn(g); g.restore(); }
+function figure(g, x, y, s) {
+  g.beginPath(); g.ellipse(x, y, s * .1, s * .125, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(x - s * .2, y + s); g.bezierCurveTo(x - s * .24, y + s * .3, x - s * .14, y + s * .17, x, y + s * .16); g.bezierCurveTo(x + s * .14, y + s * .17, x + s * .24, y + s * .3, x + s * .2, y + s); g.fill();
+}
+let WORDS = 0;
+function wrap(g, text, x, y, maxW, lh) {
+  const words = text.split(' '); let line = ''; WORDS += words.length;
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; }
+  if (line) g.fillText(line, x, y); return y + lh;
+}
+function textPage(g, x0, e, dark) {
+  const ink = dark ? '#ecebe6' : '#171614', dim = dark ? 'rgba(236,235,230,.6)' : 'rgba(23,22,20,.55)';
+  const m = 104, w = W / 2 - m * 2;
+  g.fillStyle = dim; g.font = `400 19px ${SERIF}`;
+  g.fillText(e.no, x0 + m, 110); g.fillText(e.kind, x0 + m + w * .36, 110); g.fillText(e.when, x0 + m + w * .7, 110);
+  g.fillStyle = ink; g.font = `italic 400 66px ${SERIF}`;
+  let y = wrap(g, e.title, x0 + m, 360, w, 70);
+  g.font = `400 18px ${SERIF}`; g.fillStyle = dim; g.fillText(e.place, x0 + m, y + 6);
+  g.fillStyle = ink; g.font = `400 25px ${SERIF}`;
+  wrap(g, e.body, x0 + m, y + 70, w * .86, 35);
+  g.fillStyle = dim; g.font = `400 16px ${SERIF}`;
+  if (e.built) g.fillText(e.built, x0 + m, H - 110);
+  g.fillText(e.coords, x0 + m, H - 80);
+  g.textAlign = 'center'; g.fillText(String(e.folio), x0 + W / 4, H - 46); g.textAlign = 'left';
+}
+function fold(g) { const f = g.createLinearGradient(W / 2 - 90, 0, W / 2 + 90, 0); f.addColorStop(0, 'rgba(40,30,20,0)'); f.addColorStop(.5, 'rgba(40,30,20,.26)'); f.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = f; g.fillRect(W / 2 - 90, 0, 180, H); }
+
+const PET = [
+  'Each January in Villa de Alvarez, Colima, the community arrives at an empty field with carts of timber and coils of rope. With skill handed down through generations, and no nails or drawn plans, they build a colosseum.',
+  'It is made entirely of lashed wood and woven palm mats, the petates that give it its name. The ring is about 60 meters across and seats more than 5,000 people. Families each build their own section, tablado by tablado, until a full circle rises out of the dust.',
+  'In February it becomes the center of the Fiestas Charrotaurinas, honoring San Felipe de Jesus, filled with brass bands, charros on horseback and the noise of the crowd. The tradition has run unbroken since 1857.',
+  'Then the ring comes down. Its parts go to 67 families, who keep them until the next fiesta, and the field returns to bare ground. Architect Luis Alberto Mendoza Pérez (2008) observes that neighboring tablados share the timbers that hold them up, so no family can raise its section alone. The ring stands only because its builders build it together.',
+  ['Juan Calduch Cervera and his colleagues (2011) found no original plan for the ring. Its oldest drawing is an outline scratched into the earth.', 'They argue that its architectural value lies less in the object than in the ritual of building it, repeated with care every year.'],
+  ['That is also what makes it fragile.', 'When master builder El Pajarito died in 2020, part of the unwritten knowledge left with him.'],
+  'INBA lists La Petatera as a National Artistic Monument, and Colima declared it intangible cultural heritage in 2013. Its bullfighting also faces ethical questions, but its importance as an ephemeral space that brings community together is unquestionable.',
+];
+const IMG = {};
+function loadImg(key, src) { return new Promise(res => { const im = new Image(); im.onload = () => { IMG[key] = im; res(); }; im.onerror = () => res(); im.src = src; }); }
+const imagesReady = Promise.all([loadImg('build', 'media/petatera-build.jpg'), loadImg('ring', 'media/petatera-ring.jpg'), loadImg('seats', 'media/petatera-seats.jpg'), loadImg('charro', 'media/petatera-charro.jpg'), loadImg('aerial', 'media/petatera-aerial.jpg'), loadImg('bull', 'media/petatera-bull.jpg'), loadImg('qnm1', 'media/qnm1.jpg'), loadImg('qnm2', 'media/qnm2.jpg'), loadImg('qnm3', 'media/qnm3.jpg'), loadImg('kb1', 'media/kb1.jpg'), loadImg('kb2', 'media/kb2.jpg'), loadImg('kb3', 'media/kb3.jpg'), loadImg('kb4', 'media/kb4.jpg'), loadImg('folly1', 'media/folly1.jpg'), loadImg('folly2', 'media/folly2.jpg'), loadImg('folly3', 'media/folly3.jpg'), loadImg('follyGable', 'media/folly1-gable.jpg'), loadImg('eg1', 'media/eg1.jpg'), loadImg('eg2', 'media/eg2.jpg'), loadImg('eg3', 'media/eg3.jpg'), loadImg('gi1', 'media/gi1.jpg'), loadImg('gi2', 'media/gi2.jpg'), loadImg('gi3', 'media/gi3.jpg')]);
+const LEAF_FIT = [];
+function splitParas(paras) {
+  const out = [];
+  for (const p of paras) {
+    const sents = p.match(/[^.!?]+[.!?]+[”’"]?(\s+|$)/g);
+    if (!sents || sents.join('').trim() !== p.trim()) { out.push(p); continue; }
+    let cur = '';
+    for (const st of sents) {
+      if (cur && (cur + st).trim().split(' ').length > 32) { out.push(cur.trim()); cur = st; } else cur += st;
+    }
+    if (cur.trim()) out.push(cur.trim());
+  }
+  return out;
+}
+function countLines(g, text, maxW) {
+  let n = 1, line = '';
+  for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { n++; line = w; } else line = t; }
+  return n;
+}
+function leafPage(g, x0, head, paras, opts = {}) {
+  const m = 104, w = W / 2 - m * 2, tw = w * .95, dim = CUR.dim;
+  if (head) { g.fillStyle = dim; g.font = `400 19px ${SERIF}`; g.fillText(head[0], x0 + m, 110); g.fillText(head[1], x0 + m + w * .36, 110); g.fillText(head[2], x0 + m + w * .7, 110); }
+  let y = opts.top || 220;
+  if (opts.title) {
+    g.fillStyle = CUR.ink; g.font = `italic 400 66px ${SERIF}`;
+    y = wrap(g, opts.title, x0 + m, 290, w, 70);
+    g.font = `400 18px ${SERIF}`; g.fillStyle = dim; g.fillText(opts.place, x0 + m, y + 6);
+    y += 76;
+  }
+  const bottom = opts.bottom || H - 150, ps = splitParas(paras);
+  let size = 32, lh = 0, total = 0;
+  for (; size >= 24; size--) {
+    lh = Math.round(size * 1.45); g.font = `400 ${size}px ${SERIF}`;
+    total = ps.reduce((a, p) => a + countLines(g, p, tw), 0) * lh;
+    if (y + total + (ps.length - 1) * lh * .7 <= bottom) break;
+  }
+  const free = bottom - y - total;
+  const gap = ps.length > 1 ? Math.min(lh * 1.5, Math.max(lh * .7, free * .6 / (ps.length - 1))) : 0;
+  g.fillStyle = CUR.ink; g.font = `400 ${size}px ${SERIF}`;
+  ps.forEach((p, i) => { y = wrap(g, p, x0 + m, y, tw, lh) + (i < ps.length - 1 ? gap : 0); });
+  if (opts.coords) { g.fillStyle = dim; g.font = `400 16px ${SERIF}`; g.fillText(opts.coords, x0 + m, H - 80); }
+  LEAF_FIT.push(Math.round(y) + ':' + size);
+  folio(g, x0, head ? head[2].split(' ')[0] : '');
+  return y;
+}
+function folio(g, x0, s) { if (!s) return; g.fillStyle = CUR.dim; g.font = `400 16px ${SERIF}`; g.textAlign = 'center'; g.fillText(s, x0 + W / 4, H - 46); g.textAlign = 'left'; }
+function cyanoPhoto(g, img, x, y, w, h, tone) {
+  if (!img) return;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cg = c.getContext('2d');
+  const s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
+  cg.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  cg.globalCompositeOperation = 'destination-in';
+  cg.filter = 'blur(5px)'; cg.fillStyle = '#000';
+  cg.beginPath();
+  for (let t = 0; t <= 1.0001; t += .01) cg.lineTo(8 + t * (w - 16), 8 + (Math.random() - .5) * 6);
+  for (let t = 0; t <= 1.0001; t += .01) cg.lineTo(w - 8 + (Math.random() - .5) * 6, 8 + t * (h - 16));
+  for (let t = 1; t >= -.0001; t -= .01) cg.lineTo(8 + t * (w - 16), h - 8 + (Math.random() - .5) * 6);
+  for (let t = 1; t >= -.0001; t -= .01) cg.lineTo(8 + (Math.random() - .5) * 6, 8 + t * (h - 16));
+  cg.fill();
+  g.drawImage(c, x, y);
+}
+
+const TONES = { cyan: [[14, 42, 92], [232, 238, 244]], ink: [[22, 21, 20], [234, 231, 224]] };
+function fitPhoto(g, img, x, y, w, h, tone, align) {
+  if (!img) return;
+  const s = Math.min(w / img.width, h / img.height, 2.6);
+  const pw = Math.round(img.width * s), ph = Math.round(img.height * s);
+  const px = align === 'left' ? x : align === 'right' ? x + w - pw : x + (w - pw) / 2;
+  cyanoPhoto(g, img, Math.round(px), Math.round(y + (h - ph) / 2), pw, ph, tone);
+}
+function placePhotos(g, imgs, x, y, w, h, tone) {
+  if (imgs.length === 1) return fitPhoto(g, imgs[0], x, y, w, h, tone);
+  const gap = 40, hh = (h - gap) / 2;
+  fitPhoto(g, imgs[0], x, y, w * .9, hh, tone, 'left');
+  fitPhoto(g, imgs[1], x + w * .1, y + hh + gap, w * .9, hh, tone, 'right');
+}
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+const INK = { ink: '#eef1f8', dim: 'rgba(222,230,247,.62)' };
+const BLUES = [{ bg: '#2b2f9e', ...INK }, { bg: '#1c1e72', ...INK }, { bg: '#4348c6', ...INK }];
+const LIGHT = INK;
+let CUR = BLUES[0];
+function headRow(g, head) {
+  const m = 104, w = W / 2 - m * 2;
+  g.fillStyle = CUR.dim; g.font = `400 19px ${SERIF}`;
+  g.fillText(head[0], m, 110); g.fillText(head[1], m + w * .36, 110); g.fillText(head[2], m + w * .7, 110);
+}
+function booklet(m) {
+  const n = m.pages.length, off = m.shade || 0;
+  const leaf = (pg, k) => {
+    const fn = g => {
+      const head = [m.no, m.title, `${ROMAN[k]} / ${ROMAN[n - 1]}`];
+      const imgs = pg.photos.map(key => IMG[key]).filter(Boolean);
+      const photoLeft = k % 2 === 1 && !pg.right;
+      if (k === 0) leafPage(g, 0, head, pg.text, { title: m.title, place: m.place, coords: m.coords });
+      else if (photoLeft) { leafPage(g, W / 2, null, pg.text, { top: 260 }); headRow(g, head); }
+      else leafPage(g, 0, head, pg.text, { top: 260 });
+      if (pg.right) leafPage(g, W / 2, null, pg.right, { top: 260 });
+      else placePhotos(g, imgs, (photoLeft ? 0 : W / 2) + 90, 130, W / 2 - 180, H - 280);
+      folio(g, 0, ROMAN[k]); folio(g, W / 2, ROMAN[k]);
+    };
+    fn.pal = BLUES[(k + off) % BLUES.length];
+    return fn;
+  };
+  const first = leaf(m.pages[0], 0);
+  return { no: m.no, kind: '', when: '', title: m.title, place: m.place, coords: m.coords, built: '', body: '', folio: 1,
+    pal: first.pal, draw: g => first(g), leaves: m.pages.slice(1).map((pg, k) => leaf(pg, k + 1)) };
+}
+const BOOKLETS = [
+  { key: 'petatera', shade: 0, short: 'Colima', no: 'No. 01', title: 'La Petatera', place: 'Villa de Álvarez, Colima', coords: '19.27° N  103.74° W', pages: [
+    { photos: ['build'], text: [PET[0]] },
+    { photos: ['seats'], text: [PET[1]] },
+    { photos: ['charro', 'ring'], text: [PET[2]] },
+    { photos: ['aerial'], text: [PET[3]] },
+    { photos: [], text: PET[4], right: PET[5] },
+    { photos: ['bull'], text: [PET[6]] },
+  ] },
+  { key: 'qnm', shade: 1, short: 'Queens', no: 'No. 02', title: 'Queens Night Market', place: 'Flushing Meadows-Corona Park, Queens', coords: '40.75° N  73.84° W', tone: 'ink', pages: [
+    { photos: ['qnm1'], text: ['Established in 2015 in Flushing Meadows-Corona Park, the Queens Night Market gives immigrant entrepreneurs, artists and performers a place to share cultural traditions and take part in the local economy. Its affordable vendor model matters for small businesses that would otherwise be priced out of conventional commercial space.'] },
+    { photos: ['qnm2'], text: ['It depends on open park access, municipal support, event management and its many vendors and artists. Rather than manufacturing a new cultural identity, it draws on the immense diversity of Queens.'] },
+    { photos: ['qnm3'], text: ['When the market closes for the season, its infrastructure disappears, but the networks it formed do not. Vendors keep new customers, artists keep new followings, and cultural visibility and collective memory remain. Still, like any temporary market, the daily exposure vendors gain fades when the season ends.'] },
+  ] },
+  { key: 'kb', shade: 2, short: 'Brooklyn', no: 'No. 03', title: 'Under the K Bridge', place: 'Kosciuszko Bridge, Brooklyn', coords: '40.72° N  73.93° W', tone: 'cyan', pages: [
+    { photos: ['kb1'], text: ['Under the K Bridge turns the space beneath Brooklyn’s Kosciuszko Bridge into a venue for music, nightlife, art and public gatherings. It pushes back on the idea that overpasses are only valuable for moving traffic.'] },
+    { photos: [], text: ['The site belongs to the New York State Department of Transportation, which in 2020 granted a permit to the North Brooklyn Parks Alliance, a nonprofit, to run it as a public park.', 'With no public operating budget, the Alliance funds the park through ticketed concerts and reinvests the revenue in parks across Community District 1.'], right: ['Peter Bishop and Lesley Williams argue in The Temporary City (2012) that temporary uses take root in the gaps between official plans, and a state-owned strip of land beneath a highway is exactly such a gap.', 'Neighbors’ complaints about late-night noise, raised at public meetings in 2024, show that the arrangement survives only through ongoing negotiation with the community around it.'] },
+    { photos: ['kb2'], text: ['Programs like the Native Gardening Club and the CBGB Music Festival show how broad the range can be when a space is not designed for one purpose. The bridge itself does not change, but its meaning does. Electronic music reverberates beneath it, crowds move across the site, and an industrial landscape becomes a dance floor for a limited time.'] },
+    { photos: ['kb4', 'kb3'], text: ['Yet the cultural value stays. Audiences share memories, artists gain opportunities, vendors find customers, and an overlooked place finds new meaning. Its significance lies in the temporary reclamation of infrastructure for public life, showing that the value of urban space is not set by its original purpose or permanent design.'] },
+  ] },
+  { key: 'folly', shade: 0, short: 'London', no: 'No. 04', title: 'Folly for a Flyover', place: 'Hackney Wick, London', coords: '51.54° N  0.02° W', tone: 'ink', pages: [
+    { photos: ['folly1'], text: ['In the summer of 2011, a small building appeared in a gap between the eastbound and westbound lanes of the A12 in Hackney Wick, East London, in a concrete underpass over a canal that had been dark, littered and ignored by much of the community.'] },
+    { photos: ['folly2'], text: ['It looked like it had always been there, a pitched house with a gable reaching toward the traffic, but its bricks were blocks of wood and clay and its history was invented.', 'The young collective Assemble built it with volunteers from salvaged materials, including factory floor tiles and timber from the Olympic Park site across the canal.'] },
+    { photos: ['folly3'], text: ['In the evenings it became a cinema. Films played over the water, people sat on stepped seating while cars passed overhead, and small boats left a wooden jetty for trips along the canal.', 'Then, as quickly as it appeared, it was gone. In its nine weeks, about 40,000 people came to perform, eat, watch films and join workshops, walks and theater.'] },
+    { photos: ['follyGable'], text: ['Above all, it changed how people saw a place they had learned to avoid. Leslie Kern writes in Feminist City (2020) that how safe a place feels often depends on whether anyone uses it and takes care of it.', 'Once the underpass had people in it, the London Legacy Development Corporation saw it as worth investing in, and the site has stayed a public space since.'] },
+  ] },
+  { key: 'eg', shade: 1, short: 'Manhattan', no: 'No. 05', title: 'En Garde Arts', place: 'New York City', coords: '40.71° N  74.01° W', tone: 'ink', pages: [
+    { photos: ['eg1'], text: ['In 1985, Anne Hamburger founded En Garde Arts, becoming New York’s first theater company devoted entirely to site specific work.', 'Over thirteen years, it put on 22 shows in places ranging from the Natural History Museum and abandoned Broadway theaters to the lake in Central Park.'] },
+    { photos: ['eg2'], text: ['Its productions sent audiences out across the city. In many ways, the city itself became part of the show.', 'None of it, however, was meant to last. When each of its productions closed, the site it had occupied went right back to what it had been before, as if completely untouched.'] },
+    { photos: [], text: ['Yet En Garde left a mark on how a generation of theater artists thought about place and space. It helped to establish site specific performance as a form, launched people’s entire careers, and fed into later ensembles.'], right: ['One of the most fascinating parts of its story is how it has seen the city it began in closed its doors to this kind of art.', 'Anne Hamburger brought the company back after a fifteen year hiatus and found site specific work much harder to make because of security concerns after 9/11.'] },
+    { photos: ['eg3'], text: ['Rising rents for spaces of all kinds, and gentrification of formerly underused spaces has not helped either.', 'The story of En Garde Arts reminds us that these spaces are not just ephemeral in their performance venues, but in their ability to survive as a city changes.'] },
+  ] },
+  { key: 'gi', shade: 2, short: 'Harbor', no: 'No. 06', title: 'Governors Island', place: 'New York Harbor', coords: '40.69° N  74.02° W', tone: 'cyan', pages: [
+    { photos: ['gi1'], text: ['For much of its existence, Governors Island was closed to the public, cut off from the millions of New Yorkers looking for outdoor space.', 'It began as an early fort, became an Army outpost and then a Coast Guard base, and after the Coast Guard left it sat unused for years.'] },
+    { photos: [], text: ['In 2003, the federal government sold most of the island to New York for a nominal sum, with a deed that limited its use to public benefit, mainly education, culture and recreation.', 'The island opened to the public in the summer of 2005.'], right: ['The city later handed its management to a nonprofit, the Trust for Governors Island, which reopened the old ferry terminal and kept fares low enough that getting there stayed within reach for most New Yorkers.', 'Since then, the island has been full of events and programming.'] },
+    { photos: ['gi2'], text: ['On weekends in June, the lawns fill with people in cloche hats and seersucker pants dancing the Charleston to a 1920s orchestra at the Jazz Age Lawn Party.', 'The volunteer-run FIGMENT art exhibition brings together people from all backgrounds to fill the grounds with sculptures, interactive installations and mini golf, all free to visitors.'] },
+    { photos: ['gi3'], text: ['A lavender festival, artist residencies and outdoor film screenings are all made possible by the ferries shuttling visitors back and forth from Lower Manhattan.', 'The events come and go, the tents fold up, and the dancers go home. But on Governors Island, these temporary events become part of the community’s collective memory, especially on an island that is, by nature, cut off from the city around it.'] },
+  ] },
+];
+
+const entries = [
+  { no: 'No. 00', kind: '', when: '', title: 'Here, for now', place: '', folio: 1, single: true, coords: '', built: '', body: '',
+    draw(g) {
+      g.fillStyle = '#0d0d0c'; g.fillRect(0, 0, W, H);
+      soft(g, 70, 'rgba(240,240,236,.95)', c => { c.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; c.ellipse(400 + Math.cos(a) * 70, 540 + Math.sin(a) * 60, 90, 70, a, 0, 7); } c.fill(); });
+      soft(g, 8, 'rgba(255,255,255,1)', c => { c.beginPath(); c.ellipse(400, 540, 95, 75, .3, 0, 7); c.fill(); });
+      g.fillStyle = '#ecebe6'; g.font = `italic 400 82px ${SERIF}`; g.fillText('Here,', 104, 220); g.fillText('for now', 168, 300);
+      g.fillStyle = '#ecebe6'; g.font = `italic 400 30px ${SERIF}`; g.fillText('Triana Hernandez Hasselkus', 104, 740); g.fillText('John McKiernan', 104, 784);
+      g.fillStyle = 'rgba(236,235,230,.72)'; g.font = `italic 400 26px ${SERIF}`; g.fillText('hover to dissolve', 104, 880);
+    } },
+  ...BOOKLETS.map(booklet),
+];
+
+function buildSpread(e, seed) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  CUR = e.pal || BLUES[0];
+  g.fillStyle = CUR.bg; g.fillRect(0, 0, W, H);
+  WORDS = 0;
+  if (typeof e === 'function') e(g); else e.draw(g, e);
+  const words = WORDS;
+  if (!e.single) fold(g);
+  paperTexture(g, seed); deckle(g, seed, e.single ? W / 2 : W);
+  const small = document.createElement('canvas'); small.width = MW; small.height = MH;
+  small.getContext('2d').drawImage(c, 0, 0, MW, MH);
+  return { canvas: c, colors: small.getContext('2d').getImageData(0, 0, MW, MH).data, words };
+}
+
+/* page surface: two leaves rising from the spine, edges slightly cockled */
+function bend(x, y, seed) {
+  const s = Math.abs(x) / (PW / 2);
+  let z = .32 * Math.pow(s, .55) - .16 * Math.pow(s, 3.5);
+  z += .035 * (fbm(x * .35 + 3, y * .35, seed) - .5) * (.3 + s);
+  const cx = Math.max(0, s - .7) / .3, cy = Math.max(0, Math.abs(y) / (PH / 2) - .6) / .4;
+  z += .16 * Math.pow(cx * cy, 2) * (hash(Math.sign(x), Math.sign(y), seed) > .5 ? 1 : .3);
+  return z;
+}
+function pageGeometry(seed) {
+  const g = new THREE.PlaneGeometry(PW, PH, 96, 60), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, bend(p.getX(i), p.getY(i), seed));
+  g.computeVertexNormals(); return g;
+}
+
+/* scene */
+const stage = document.getElementById('stage');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (err) { document.getElementById('loading').textContent = 'This browser could not start 3D graphics. Try a recent Chrome, Firefox or Safari.'; return; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+scene.fog = new THREE.FogExp2(0x000000, 0.042);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 400);
+camera.rotation.order = 'YXZ';
+
+const layout = [
+  { p: [0, 0.3, 0], ry: 0, rz: 0 },
+  { p: [-11, 1.8, -15], ry: 0.55, rz: 0.04 },
+  { p: [9, -0.6, -27], ry: -0.5, rz: -0.03 },
+  { p: [-6, -2.4, -42], ry: 0.25, rz: 0.02 },
+  { p: [13, 2.8, -54], ry: -0.75, rz: 0.05 },
+  { p: [-1, 0.8, -70], ry: 0.1, rz: -0.04 },
+  { p: [11, -1.2, -85], ry: -0.4, rz: 0.03 },
+];
+const GROUND = -7;
+const pages = [];
+
+function pointCloud(n, fn, size, color) {
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const [x, y, z, b] = fn(i); pos.set([x, y, z], i * 3); col.set([b * color[0], b * color[1], b * color[2]], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false }));
+}
+scene.add(pointCloud(90000, () => {
+  const x = (Math.random() - .5) * 90, z = 85 - Math.random() * 185;
+  const y = GROUND + Math.sin(x * .15) * .6 + Math.cos(z * .11) * .8 + Math.sin((x + z) * .5) * .15 + (Math.random() - .5) * .25;
+  return [x, y, z, .25 + Math.random() * .6];
+}, 0.05, [.9, .9, .88]));
+const dust = pointCloud(5000, () => [(Math.random() - .5) * 110, GROUND + Math.random() * 22, 90 - Math.random() * 190, .3 + Math.random() * .7], 0.035, [1, 1, 1]);
+scene.add(dust);
+
+const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2 });
+const nodes = [];
+for (let i = 0; i < layout.length; i++) {
+  const a = new THREE.Vector3(...layout[i].p);
+  const pin = [a.clone().add(new THREE.Vector3(0, -PH / 2, 0)), new THREE.Vector3(a.x, GROUND + .3, a.z)];
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pin), lineMat));
+  nodes.push(pin[1]);
+  if (i < layout.length - 1) {
+    const b = new THREE.Vector3(...layout[i + 1].p);
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x + (i ? PW / 2 : PW / 4) * Math.cos(layout[i].ry), a.y + PH / 2, a.z - (i ? PW / 2 : PW / 4) * Math.sin(layout[i].ry)), new THREE.Vector3(b.x - PW / 2 * Math.cos(layout[i + 1].ry), b.y + PH / 2, b.z + PW / 2 * Math.sin(layout[i + 1].ry))]), lineMat));
+  }
+}
+scene.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(nodes), new THREE.PointsMaterial({ color: 0xffffff, size: .14 })));
+
+/* particles */
+const MAXP = 160000;
+const pPos = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pA = new Float32Array(MAXP), pS = new Float32Array(MAXP), pLife = new Float32Array(MAXP);
+let pCount = 0;
+const pGeo = new THREE.BufferGeometry();
+const aPos = new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage);
+const aCol = new THREE.BufferAttribute(pCol, 3).setUsage(THREE.DynamicDrawUsage);
+const aA = new THREE.BufferAttribute(pA, 1).setUsage(THREE.DynamicDrawUsage);
+const aS = new THREE.BufferAttribute(pS, 1).setUsage(THREE.DynamicDrawUsage);
+pGeo.setAttribute('position', aPos); pGeo.setAttribute('aColor', aCol); pGeo.setAttribute('aAlpha', aA); pGeo.setAttribute('aSize', aS);
+const pMat = new THREE.ShaderMaterial({
+  uniforms: { uScale: { value: 400 } },
+  vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; uniform float uScale; varying vec3 vC; varying float vA;
+    void main(){ vC=aColor; vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=max(1.0, aSize*uScale/-mv.z); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 p=gl_PointCoord-0.5; float d=length(p); if(d>0.5) discard; gl_FragColor=vec4(vC, vA*smoothstep(0.5,0.1,d)); }`,
+  transparent: true, depthWrite: false,
+});
+const particles = new THREE.Points(pGeo, pMat); particles.frustumCulled = false; scene.add(particles);
+
+/* spreading dissolve: each cell gets an arrival time from a noisy shortest-path front */
+const UNIT = 0.011, BAND = 0.45;
+const heapT = new Float32Array(MW * MH * 8), heapK = new Int32Array(MW * MH * 8);
+const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]];
+function ignite(p, ix, iy, t0) {
+  const k0 = iy * MW + ix;
+  if (!p.inShape[k0] || p.T[k0] <= t0 + .2) return;
+  let n = 0;
+  const push = (t, k) => { let i = n++; while (i > 0) { const pa = (i - 1) >> 1; if (heapT[pa] <= t) break; heapT[i] = heapT[pa]; heapK[i] = heapK[pa]; i = pa; } heapT[i] = t; heapK[i] = k; };
+  const pop = () => { const t = heapT[0], k = heapK[0], lt = heapT[--n], lk = heapK[n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && heapT[c + 1] < heapT[c]) c++; if (heapT[c] >= lt) break; heapT[i] = heapT[c]; heapK[i] = heapK[c]; i = c; } heapT[i] = lt; heapK[i] = lk; return [t, k]; };
+  p.T[k0] = t0; push(t0, k0);
+  while (n > 0) {
+    if (n > heapT.length - 10) break;
+    const [t, k] = pop();
+    if (t > p.T[k]) continue;
+    const x = k % MW, y = (k / MW) | 0;
+    for (const [dx, dy, c] of NB) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const nk = ny * MW + nx; if (!p.inShape[nk]) continue;
+      const nt = t + p.Wt[nk] * c * UNIT;
+      if (nt < p.T[nk]) { p.T[nk] = nt; push(nt, nk); }
+    }
+  }
+  p.burning = true;
+}
+
+const tmpV = new THREE.Vector3(), tmpN = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+const tmpW = new THREE.Vector3();
+function emit(p, k, side, gentle) {
+  if (pCount >= MAXP) return;
+  const mesh = p.mesh, mi = k * 4, ix = k % MW, iy = (k / MW) | 0, i = pCount++;
+  const lx = (ix + .5) / MW * PW - PW / 2, ly = PH / 2 - (iy + .5) / MH * PH;
+  tmpV.set(lx, ly, bend(lx, ly, p.seed)).applyMatrix4(mesh.matrixWorld);
+  pPos[i * 3] = tmpV.x; pPos[i * 3 + 1] = tmpV.y; pPos[i * 3 + 2] = tmpV.z;
+  const sp = gentle ? .4 : 1;
+  tmpV.set((Math.random() - .5) * .25 * sp, (.05 + Math.random() * .2) * sp, side * (.08 + Math.random() * .35) * sp).applyQuaternion(tmpQ);
+  pVel[i * 3] = tmpV.x; pVel[i * 3 + 1] = tmpV.y; pVel[i * 3 + 2] = tmpV.z;
+  const c = p.colors, lum = (c[mi] + c[mi + 1] + c[mi + 2]) / 765, lift = lum < .35 ? .5 : .1;
+  pCol[i * 3] = c[mi] / 255 * (1 - lift) + lift * .85; pCol[i * 3 + 1] = c[mi + 1] / 255 * (1 - lift) + lift * .85; pCol[i * 3 + 2] = c[mi + 2] / 255 * (1 - lift) + lift * .85;
+  pA[i] = 1; pLife[i] = gentle ? .7 : 1; pS[i] = PW / MW * (.8 + Math.random() * .7);
+}
+function sideOf(p) {
+  p.mesh.getWorldQuaternion(tmpQ);
+  tmpN.set(0, 0, 1).applyQuaternion(tmpQ);
+  return Math.sign(tmpV.copy(camera.position).sub(p.mesh.getWorldPosition(tmpW)).dot(tmpN)) || 1;
+}
+function shed(p, dt) {
+  const side = sideOf(p), n = Math.random() < dt * 40 ? 1 + (Math.random() * 2 | 0) : 0;
+  for (let j = 0; j < n; j++) {
+    for (let tries = 0; tries < 30; tries++) {
+      const k = Math.random() * MW * MH | 0; if (!p.alive[k]) continue;
+      const x = k % MW, y = (k / MW) | 0;
+      if (x > 2 && y > 2 && x < MW - 3 && y < MH - 3 && p.inShape[k - 3] && p.inShape[k + 3] && p.inShape[k - 3 * MW] && p.inShape[k + 3 * MW]) continue;
+      emit(p, k, side, true); break;
+    }
+  }
+}
+function burnStep(p, now) {
+  const mesh = p.mesh, md = p.maskData.data;
+  mesh.getWorldQuaternion(tmpQ);
+  tmpN.set(0, 0, 1).applyQuaternion(tmpQ);
+  const side = Math.sign(tmpV.copy(camera.position).sub(mesh.getWorldPosition(tmpW)).dot(tmpN)) || 1;
+  let left = 0;
+  for (let k = 0; k < MW * MH; k++) {
+    if (!p.alive[k]) continue;
+    const dt = p.T[k] - now;
+    if (dt > BAND) { if (p.T[k] !== Infinity) left++; continue; }
+    const mi = k * 4;
+    if (dt > 0) { const v = 255 * Math.pow(dt / BAND, .7); md[mi] = md[mi + 1] = md[mi + 2] = v; left++; continue; }
+    p.alive[k] = 0; md[mi] = md[mi + 1] = md[mi + 2] = 0;
+    if (Math.random() < .6) emit(p, k, side, false);
+  }
+  p.maskDirty = true;
+  if (!left) {
+    for (let k = 0; k < MW * MH; k++) if (p.alive[k]) { p.alive[k] = 0; const mi = k * 4; md[mi] = md[mi + 1] = md[mi + 2] = 0; }
+    p.burning = false; p.gone = true;
+    const own = p.owner; if (own && own === pages[pages.length - 1] && own.gone && own.stack.every(l => l.gone)) dispatchEvent(new Event('zine:end'));
+  }
+}
+function stepParticles(dt, t) {
+  const fade = reduce ? 1.2 : .26;
+  for (let i = 0; i < pCount; i++) {
+    const j = i * 3;
+    pLife[i] -= dt * fade * (.7 + (i % 7) * .08);
+    if (pLife[i] <= 0) {
+      const last = --pCount, l = last * 3;
+      pPos[j] = pPos[l]; pPos[j + 1] = pPos[l + 1]; pPos[j + 2] = pPos[l + 2];
+      pVel[j] = pVel[l]; pVel[j + 1] = pVel[l + 1]; pVel[j + 2] = pVel[l + 2];
+      pCol[j] = pCol[l]; pCol[j + 1] = pCol[l + 1]; pCol[j + 2] = pCol[l + 2];
+      pA[i] = pA[last]; pS[i] = pS[last]; pLife[i] = pLife[last];
+      i--; continue;
+    }
+    const x = pPos[j], y = pPos[j + 1], z = pPos[j + 2];
+    pVel[j] += (Math.sin(y * 2.1 + t * .6) + Math.sin(z * 3.3)) * .12 * dt;
+    pVel[j + 1] += (.07 + Math.cos(x * 1.7 + t * .5) * .05) * dt;
+    pVel[j + 2] += (Math.sin(x * 2.3 - t * .4) + Math.cos(y * 2.9)) * .12 * dt;
+    pVel[j] *= .99; pVel[j + 1] *= .99; pVel[j + 2] *= .99;
+    pPos[j] += pVel[j] * dt; pPos[j + 1] += pVel[j + 1] * dt; pPos[j + 2] += pVel[j + 2] * dt;
+    pA[i] = Math.min(1, pLife[i] * 1.6) * .9;
+  }
+  pGeo.setDrawRange(0, pCount);
+  aPos.needsUpdate = aCol.needsUpdate = aA.needsUpdate = aS.needsUpdate = true;
+}
+
+/* Comuna 13 court */
+const CZ = 46, CG = GROUND + .02;
+const LAMPS = [[-9, CZ - 12], [-9, CZ + 12], [13.4, CZ - 12], [13.4, CZ + 12]];
+const sil = (() => {
+  const c = document.createElement('canvas'); c.width = 48; c.height = 96;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; figure(g, 24, 12, 82);
+  const d = g.getImageData(0, 0, 48, 96).data, pts = [];
+  for (let y = 0; y < 96; y++) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3] > 128) pts.push([(x - 24) / 94, (94 - y) / 94]);
+  return pts;
+})();
+const courtGeo = (() => {
+  const P = [], C = [], G = [], S = [], R = [];
+  const add = (x, y, z, b, g, s, col) => { P.push(x, y, z); if (col) C.push(col[0] * b, col[1] * b, col[2] * b); else C.push(b, b, b * .97); G.push(g); S.push(s); R.push(Math.random()); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 26000; i++) add(rnd(-8, 8), CG, rnd(CZ - 14, CZ + 14), rnd(.3, .55), 0, .045);
+  const line = (x0, z0, x1, z1, n) => { for (let i = 0; i <= n; i++) { const t = i / n; add(x0 + (x1 - x0) * t + rnd(-.02, .02), CG + .01, z0 + (z1 - z0) * t + rnd(-.02, .02), .95, 0, .06); } };
+  line(-7.5, CZ - 13.5, 7.5, CZ - 13.5, 300); line(-7.5, CZ + 13.5, 7.5, CZ + 13.5, 300);
+  line(-7.5, CZ - 13.5, -7.5, CZ + 13.5, 540); line(7.5, CZ - 13.5, 7.5, CZ + 13.5, 540);
+  line(-7.5, CZ, 7.5, CZ, 300);
+  for (let i = 0; i < 260; i++) { const a = i / 260 * 6.283; add(Math.cos(a) * 1.8, CG + .01, CZ + Math.sin(a) * 1.8, .95, 0, .06); }
+  for (const e of [-1, 1]) {
+    const ez = CZ + e * 13.5;
+    line(-2.4, ez, -2.4, ez - e * 5.8, 120); line(2.4, ez, 2.4, ez - e * 5.8, 120); line(-2.4, ez - e * 5.8, 2.4, ez - e * 5.8, 100);
+    for (let i = 0; i < 140; i++) add(rnd(-.05, .05), CG + i / 140 * 3.4, ez + e * .7, .7, 0, .05);
+    for (let i = 0; i < 500; i++) add(rnd(-.9, .9), CG + rnd(2.9, 3.9), ez + e * .55, .8, 0, .04);
+    for (let i = 0; i < 80; i++) { const a = i / 80 * 6.283; add(Math.cos(a) * .23, CG + 3.05, ez + e * .3 - e * .23 + Math.sin(a) * .23, .95, 0, .045); }
+  }
+  for (let k = 0; k < 5; k++) {
+    const x0 = 8.6 + k * .8, y = CG + .45 * (k + 1);
+    for (let i = 0; i < 1700; i++) add(rnd(x0, x0 + .8), y, rnd(CZ - 11, CZ + 11), rnd(.4, .6), 0, .045);
+    for (let i = 0; i < 800; i++) add(x0, rnd(y - .45, y), rnd(CZ - 11, CZ + 11), rnd(.3, .45), 0, .045);
+  }
+  for (const [lx, lz] of LAMPS) {
+    for (let i = 0; i < 220; i++) add(lx + rnd(-.05, .05), CG + i / 220 * 8, lz + rnd(-.05, .05), .5, 0, .05);
+    for (let i = 0; i < 160; i++) add(lx + rnd(-.35, .35), CG + 8 + rnd(-.15, .15), lz + rnd(-.25, .25), 1, 3, .12);
+  }
+  const pal = [[.8, .38, .26], [.25, .58, .62], [.85, .7, .32], [.4, .4, .68], [.75, .3, .5]];
+  for (const cx of [-5, 0, 5]) {
+    const blobs = Array.from({ length: 5 }, () => [cx + rnd(-1.6, 1.6), rnd(.6, 2.6), rnd(.25, .7), pal[Math.random() * pal.length | 0]]);
+    for (let i = 0; i < 2800; i++) {
+      const x = cx + rnd(-1.8, 1.8), y = rnd(.3, 2.9);
+      const b = blobs.find(([bx, by, br]) => Math.hypot(x - bx, y - by) < br * (.7 + Math.random() * .5));
+      add(x, CG + y, CZ + 15.2 + rnd(-.03, .03), b ? rnd(.75, 1) : rnd(.55, .75), 0, .05, b ? b[3] : null);
+    }
+  }
+  const person = (x, z, h, face, g, opts = {}) => {
+    const n = opts.n || 240, cf = Math.cos(face), sf = Math.sin(face), yo = opts.y || 0;
+    for (let i = 0; i < n; i++) {
+      const [u, v] = sil[Math.random() * sil.length | 0];
+      const lx = u * h + rnd(-.01, .01), ly = (opts.invert ? 1 - v : v) * h, lz = rnd(-.06, .06) * h;
+      add(x + lx * cf + lz * sf, CG + yo + ly, z - lx * sf + lz * cf, rnd(.8, 1), g, .05);
+    }
+  };
+  for (let i = 0; i < 13; i++) person(rnd(-6.5, 6.5), rnd(CZ - 12, CZ + 12), rnd(.95, 1.25), rnd(0, 6.28), 1);
+  for (const x of [-4.2, 1.1, 5.6]) person(x, CZ + 14.4, 1.1, 0, 1);
+  for (let i = 0; i < 70; i++) add(1.5 + rnd(-.11, .11), CG + .11 + rnd(-.11, .11), CZ + 3 + rnd(-.11, .11), 1, 1, .045);
+  for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283 + rnd(-.06, .06), r = rnd(2.7, 4.3); if (Math.abs(a - .3) < .25) continue; person(Math.cos(a) * r, CZ + Math.sin(a) * r, rnd(1.5, 1.85), -a + Math.PI / 2, 2); }
+  person(1.15, CZ + .4, 1.62, 1.2, 2);
+  for (let i = 0; i < 16; i++) { const k = Math.random() * 5 | 0; person(9 + k * .8, rnd(CZ - 10, CZ + 10), 1.15, Math.PI / 2, 2, { y: .45 * (k + 1) }); }
+  for (const x of [-4, .6, 4.8]) person(x, CZ + 14.3, 1.7, 0, 2);
+  for (let i = 0; i < 5; i++) person(-6.2 + rnd(-1.2, 1.2), CZ - 12 + rnd(-1, 1), rnd(1.2, 1.8), rnd(0, 6.28), 2);
+  for (let i = 0; i < 500; i++) add(-6.6 + rnd(-.4, .4), CG + rnd(.75, .95), CZ - 12.6 + rnd(-.3, .3), .7, 2, .045);
+  for (let i = 0; i < 120; i++) add(-6.6 + rnd(-.3, .3), CG + rnd(0, .75), CZ - 12.6 + rnd(-.25, .25), .55, 2, .04);
+  person(0, CZ, 1.15, 0, 4, { invert: true, n: 320 });
+  for (let i = 0; i < 450; i++) add(-6.6 + rnd(-.15, .15), CG + 1, CZ - 12.6 + rnd(-.15, .15), .85, 5, .07);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(C, 3));
+  geo.setAttribute('aGroup', new THREE.Float32BufferAttribute(G, 1));
+  geo.setAttribute('aSize', new THREE.Float32BufferAttribute(S, 1));
+  geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(R, 1));
+  return geo;
+})();
+const courtMat = new THREE.ShaderMaterial({
+  uniforms: { uNight: { value: 0 }, uTime: { value: 0 }, uDisperse: { value: 0 }, uScale: { value: 400 },
+    uLamp: { value: LAMPS.map(([x, z]) => new THREE.Vector3(x, CG + 8, z)) }, uSpin: { value: new THREE.Vector3(0, CG, CZ) } },
+  vertexShader: `
+    uniform float uNight, uTime, uDisperse, uScale; uniform vec3 uLamp[4]; uniform vec3 uSpin;
+    attribute vec3 aColor; attribute float aGroup, aSize, aSeed;
+    varying vec3 vC; varying float vA;
+    void main(){
+      vec3 p = position; float g = aGroup; float a = 1.0;
+      bool people = (g > 0.5 && g < 2.5) || (g > 3.5 && g < 4.5);
+      if (g > 0.5 && g < 1.5) a = 1.0 - smoothstep(0.25, 0.75, uNight);
+      else if (g > 1.5 && g < 2.5) a = smoothstep(0.35, 0.9, uNight);
+      else if (g > 2.5 && g < 3.5) a = 0.25 + 0.75 * smoothstep(0.2, 0.7, uNight);
+      else if (g > 3.5 && g < 4.5) { a = smoothstep(0.35, 0.9, uNight); float r = uTime * 5.0; vec2 d = p.xz - uSpin.xz; p.xz = uSpin.xz + vec2(d.x * cos(r) - d.y * sin(r), d.x * sin(r) + d.y * cos(r)); }
+      else if (g > 4.5) { float h = mod(uTime * 0.45 + aSeed * 3.0, 3.0); p.y += h; p.x += sin(h * 2.0 + aSeed * 6.3) * 0.25 * h; p.z += cos(h * 1.7 + aSeed * 4.1) * 0.2 * h; a = smoothstep(0.35, 0.9, uNight) * (1.0 - h / 3.0) * 0.55; }
+      if (people) { float k = uDisperse * (0.4 + fract(aSeed * 13.0)); p += vec3(sin(aSeed * 91.0), 1.0 + fract(aSeed * 7.0), cos(aSeed * 53.0)) * k * 3.5; a *= 1.0 - smoothstep(0.0, 1.0, uDisperse * (0.7 + fract(aSeed * 5.0) * 0.6)); }
+      float lit = 0.0;
+      for (int i = 0; i < 4; i++) { vec3 L = uLamp[i]; float d = distance(p, L); lit += 9.0 / (9.0 + d * d * 0.6); }
+      float b = mix(1.0, 0.12 + lit * 0.75, uNight);
+      vC = (g > 2.5 && g < 3.5) ? vec3(1.0, 0.96, 0.86) : aColor * b * mix(vec3(1.0, 0.98, 0.93), vec3(0.95, 0.97, 1.05), uNight);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float fd = -mv.z;
+      vA = a * exp(-pow(fd * 0.022, 2.0));
+      gl_PointSize = clamp(aSize * uScale / fd, 1.0, 7.0); vA *= clamp(fd / 1.5, 0.0, 1.0);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5 || vA < 0.01) discard; gl_FragColor = vec4(vC, vA * smoothstep(0.5, 0.1, d)); }`,
+  transparent: true, depthWrite: false,
+});
+const courtPts = new THREE.Points(courtGeo, courtMat); courtPts.frustumCulled = false; scene.add(courtPts);
+
+/* manifesto */
+const introEl = document.getElementById('intro');
+const intro = { on: true, pos: new THREE.Vector3(16, 4, 74), tgt: new THREE.Vector3(0, -6.5, CZ) };
+document.body.classList.add('intro-on');
+const RIG = [
+  [0, [16, 4, 74], [0, -6.5, CZ]],
+  [1, [-13, -2.5, 66], [0, -6.5, CZ]],
+  [1.85, [3.5, -4.6, 52], [0, -5.6, CZ + 15]],
+  [2.3, [3.2, -5.3, 41.5], [0, -6.2, CZ]],
+  [2.75, [-1.5, -5, 39], [-6.4, -6.2, CZ - 12]],
+  [3.1, [10.6, -4.6, 47], [0, -6.4, CZ - 1]],
+  [4.1, [2, 3, 66], [0, -6.5, CZ]],
+  [5, [0, 6, 86], [0, -3, 30]],
+];
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const clamp01 = x => Math.min(1, Math.max(0, x));
+function rigAt(beat, outP, outT) {
+  let i = 0; while (i < RIG.length - 2 && beat > RIG[i + 1][0]) i++;
+  const [b0, p0, t0] = RIG[i], [b1, p1, t1] = RIG[i + 1];
+  const k = sm(b0, b1, beat);
+  outP.set(p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k);
+  outT.set(t0[0] + (t1[0] - t0[0]) * k, t0[1] + (t1[1] - t0[1]) * k, t0[2] + (t1[2] - t0[2]) * k);
+}
+function splitWords(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  const words = [];
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    n.textContent.split(/(\s+)/).forEach(part => {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+      const s = document.createElement('span'); s.className = 'w'; s.textContent = part; frag.appendChild(s);
+      words.push({ el: s, dx: (Math.random() - .5) * 110, dy: 50 + Math.random() * 160, rot: (Math.random() - .5) * 40, d: Math.random() * .55, din: Math.random() * .5 });
+    });
+    n.replaceWith(frag);
+  }
+  return words;
+}
+const dissolvers = [...introEl.querySelectorAll('.para, .opener h1')].map(el => ({
+  el, sticky: el.closest('.opener') || el, words: splitWords(el), enterable: !el.closest('.opener'), last: !!el.closest('.last'), top: 0,
+}));
+function layoutIntro() {
+  const vh = introEl.clientHeight;
+  for (const d of dissolvers) if (d.sticky === d.el) { d.top = Math.max(vh * .1, (vh - d.el.offsetHeight) / 2); d.el.style.top = d.top + 'px'; }
+  for (const d of dissolvers) d.lastE = d.lastX = -1;
+}
+function introText() {
+  const vh = introEl.clientHeight;
+  for (const d of dissolvers) {
+    const r = d.sticky.getBoundingClientRect();
+    if (r.bottom < -80 || r.top > vh + 80) continue;
+    const enter = d.enterable ? clamp01((vh - r.top) / (vh * .55)) : 1;
+    const exit = d.last ? 0 : clamp01((d.top - r.top) / (vh * .3));
+    if (d.lastE === enter && d.lastX === exit) continue;
+    d.lastE = enter; d.lastX = exit;
+    for (const w of d.words) {
+      const a = clamp01((enter - w.din) / .5), e = clamp01((exit - w.d) / .45), ia = 1 - a;
+      w.el.style.opacity = a * (1 - e);
+      if (reduce) continue;
+      w.el.style.transform = (e || ia) ? `translate(${(w.dx * e).toFixed(1)}px, ${(-w.dy * e + ia * 16).toFixed(1)}px) rotate(${(w.rot * e).toFixed(1)}deg)` : '';
+      w.el.style.filter = (e > .02 || ia > .02) ? `blur(${(e * 7 + ia * 5).toFixed(1)}px)` : '';
+    }
+  }
+}
+function introBeat() {
+  const vh = introEl.clientHeight, mid = introEl.scrollTop + vh / 2;
+  const secs = introEl.children;
+  for (let i = 0; i < secs.length; i++) {
+    const s = secs[i], top = s.offsetTop, h = s.offsetHeight;
+    if (mid < top + h || i === secs.length - 1) return Math.min(5, Math.max(0, +s.dataset.beat + (mid - top) / h - .5));
+  }
+  return 0;
+}
+const rigP = new THREE.Vector3(), rigT = new THREE.Vector3();
+/* prints: photos and video set in the court */
+const video = document.createElement('video');
+video.src = 'media/spin.mp4'; video.muted = true; video.loop = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto';
+const videoTex = new THREE.VideoTexture(video);
+const soundBtn = document.getElementById('sound');
+soundBtn.addEventListener('click', () => { video.muted = !video.muted; soundBtn.textContent = video.muted ? 'sound on' : 'sound off'; if (!video.muted) video.play().catch(() => {}); });
+function printPaper(img, ar, seed) {
+  const cw = 900, m = 44, iw = cw - 2 * m, ih = Math.round(iw / ar), ch = ih + 2 * m;
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e6e3dc'; g.fillRect(0, 0, cw, ch);
+  if (img) g.drawImage(img, m, m, iw, ih); else { g.fillStyle = '#111'; g.fillRect(m, m, iw, ih); }
+  g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .18; g.fillStyle = g.createPattern(grainTile, 'repeat'); g.fillRect(0, 0, cw, ch); g.restore();
+  for (let i = 0; i < 260; i++) { const x = Math.random() * cw, y = Math.random() * ch, a = Math.random() * 6.28, l = 5 + Math.random() * 18; g.strokeStyle = `rgba(110,98,82,${.05 + Math.random() * .08})`; g.lineWidth = .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  const pts = [], e = (t, s) => 6 + fbm(t * .02, s, seed) * 14 + (Math.random() - .5) * 2.5;
+  for (let x = 0; x <= cw; x += 4) pts.push([x, e(x, 1)]);
+  for (let y = 0; y <= ch; y += 4) pts.push([cw - e(y, 2), y]);
+  for (let x = cw; x >= 0; x -= 4) pts.push([x, ch - e(x, 3)]);
+  for (let y = ch; y >= 0; y -= 4) pts.push([e(y, 4), y]);
+  const path = new Path2D(); pts.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath();
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = '#000'; g.fill(path); g.restore();
+  g.save(); g.globalCompositeOperation = 'source-atop'; g.lineWidth = 8; g.strokeStyle = 'rgba(105,88,66,.2)'; g.filter = 'blur(3px)'; g.stroke(path); g.restore();
+  return { canvas: c, aspect: cw / ch, inset: new THREE.Vector4(m / cw, 1 - (m + ih) / ch, (m + iw) / cw, 1 - m / ch) };
+}
+const printMat = (tex, inset, hasVideo, aspect, seed) => new THREE.ShaderMaterial({
+  uniforms: { uPaper: { value: tex }, uVideo: { value: videoTex }, uFade: { value: 0 }, uHasVideo: { value: hasVideo ? 1 : 0 }, uInset: { value: inset }, uAspect: { value: aspect }, uSeed: { value: seed } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uPaper, uVideo; uniform float uFade, uHasVideo, uAspect, uSeed; uniform vec4 uInset; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float fbm(vec2 p){ float t = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { t += a * n(p); p *= 2.03; a *= 0.5; } return t; }
+    void main(){
+      vec4 c = texture2D(uPaper, vUv);
+      if (uHasVideo > 0.5 && vUv.x > uInset.x && vUv.x < uInset.z && vUv.y > uInset.y && vUv.y < uInset.w) {
+        vec2 q = (vUv - uInset.xy) / (uInset.zw - uInset.xy);
+        c.rgb = texture2D(uVideo, q).rgb * 0.94 + 0.03;
+      }
+      float k = fbm(vUv * vec2(5.0 * uAspect, 5.0));
+      float e = smoothstep(k - 0.05, k + 0.05, uFade * 1.15 - 0.08);
+      float rim = smoothstep(k - 0.12, k - 0.02, uFade * 1.15 - 0.08) - e;
+      vec3 col = c.rgb + rim * 0.35;
+      float a = c.a * max(e, rim * 0.6);
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(col, a);
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+const PRINTS = [
+  { src: 'media/tri-john.jpg', ar: 900 / 1600, beat: 1.05, d: 7, rx: 2.7, up: -.1, h: 3.2 },
+  { video: true, ar: 16 / 9, beat: 2.3, d: 4.6, rx: -1.9, up: .5, h: 1.7 },
+  { src: 'media/bleachers.jpg', ar: 900 / 1350, beat: 3.1, d: 5.6, rx: 2.2, up: .15, h: 2.9 },
+];
+const prints = [];
+PRINTS.forEach((P, i) => {
+  const seed = 300 + i * 13;
+  const make = img => {
+    const { canvas, aspect, inset } = printPaper(img, P.ar, seed);
+    const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const mat = printMat(tex, inset, !!P.video, aspect, seed * .37);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(P.h * aspect, P.h), mat);
+    const cp = new THREE.Vector3(), ct = new THREE.Vector3(); rigAt(P.beat, cp, ct);
+    const f = ct.clone().sub(cp).normalize(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
+    mesh.position.copy(cp).addScaledVector(f, P.d).addScaledVector(r, P.rx).addScaledVector(u, P.up);
+    mesh.lookAt(cp); mesh.rotateZ((hash(i, 3, 9) - .5) * .08);
+    mesh.visible = false; mesh.renderOrder = 2;
+    scene.add(mesh);
+    prints.push({ P, mesh, mat });
+  };
+  if (P.video) make(null);
+  else { const im = new Image(); im.onload = () => make(im); im.src = P.src; }
+});
+function printsStep(beat) {
+  for (const p of prints) {
+    const b = p.P.beat, f = intro.on ? sm(b - .6, b - .2, beat) * (1 - sm(b + .3, b + .65, beat)) : 0;
+    p.mat.uniforms.uFade.value += (f - p.mat.uniforms.uFade.value) * .08;
+    const v = p.mat.uniforms.uFade.value;
+    p.mesh.visible = v > .005;
+    if (p.P.video) {
+      if (v > .005 && video.paused) video.play().catch(() => {});
+      if (v <= .005 && !video.paused) video.pause();
+      soundBtn.hidden = !(intro.on && v > .3);
+    }
+  }
+}
+function introStep(dt, t) {
+  const beat = introBeat();
+  rigAt(beat, rigP, rigT);
+  if (!reduce) { rigP.x += Math.sin(t * .21) * .35; rigP.y += Math.sin(t * .17) * .15; }
+  const k = 1 - Math.exp(-dt * 2.2);
+  intro.pos.lerp(rigP, k); intro.tgt.lerp(rigT, k);
+  camera.position.copy(intro.pos); camera.lookAt(intro.tgt);
+  courtMat.uniforms.uNight.value += (sm(.55, 1.45, beat) - courtMat.uniforms.uNight.value) * k;
+  courtMat.uniforms.uDisperse.value += (sm(3.85, 4.6, beat) - courtMat.uniforms.uDisperse.value) * k;
+  introText();
+  printsStep(beat);
+}
+function leaveIntro() {
+  if (!intro.on) return;
+  intro.on = false;
+  soundBtn.hidden = true; video.pause(); prints.forEach(p => { p.mat.uniforms.uFade.value = 0; p.mesh.visible = false; });
+  introEl.classList.add('leaving');
+  document.body.classList.remove('intro-on');
+  setTimeout(() => { if (!intro.on) introEl.hidden = true; }, 1200);
+  const d = camera.getWorldDirection(new THREE.Vector3());
+  yaw = Math.atan2(-d.x, -d.z); pitch = -Math.asin(d.y);
+  let y1 = 0; while (y1 - yaw > Math.PI) y1 -= Math.PI * 2; while (y1 - yaw < -Math.PI) y1 += Math.PI * 2;
+  fly = { from: camera.position.clone(), to: new THREE.Vector3(0, .3, 9.5), y0: yaw, y1, p0: pitch, p1: 0, t: 0, dur: reduce ? .01 : 3.4 };
+  vel.set(0, 0, 0);
+}
+function openIntro() {
+  intro.on = true; fly = null;
+  introEl.hidden = false; introEl.classList.remove('leaving'); introEl.scrollTop = 0;
+  document.body.classList.add('intro-on');
+  intro.pos.copy(camera.position);
+  intro.tgt.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
+  layoutIntro();
+}
+document.getElementById('enter').addEventListener('click', leaveIntro);
+document.getElementById('skip').addEventListener('click', leaveIntro);
+document.getElementById('reopen').addEventListener('click', openIntro);
+addEventListener('resize', layoutIntro);
+
+/* hud */
+const indexEl = document.getElementById('index'), countEl = document.getElementById('count');
+function updateCount() {
+  countEl.textContent = `${pages.filter(p => p.found).length} / ${pages.length}`;
+  pages.forEach(p => { p.btn.classList.toggle('found', p.found); p.btn.disabled = !p.found; p.btn.title = p.found ? p.e.title : ''; });
+}
+
+/* camera */
+let yaw = 0, pitch = 0;
+const vel = new THREE.Vector3();
+const keys = {};
+let fly = null;
+camera.position.set(0, .3, 9.5);
+
+function fitDistance(half) {
+  const th = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  return Math.max(PH / 2 / th, (half ? PW / 4 : PW / 2) / (th * camera.aspect)) * 1.15;
+}
+function flyTo(p) {
+  p.mesh.updateMatrixWorld();
+  const n = new THREE.Vector3(0, 0, 1).applyQuaternion(p.mesh.getWorldQuaternion(new THREE.Quaternion()));
+  const single = p.e && p.e.single, c = single ? p.mesh.localToWorld(new THREE.Vector3(-PW / 4, 0, 0)) : p.mesh.position.clone();
+  const to = c.clone().addScaledVector(n, fitDistance(single));
+  const dir = c.clone().sub(to).normalize();
+  let ty = Math.atan2(-dir.x, -dir.z), tp = -Math.asin(dir.y);
+  while (ty - yaw > Math.PI) ty -= Math.PI * 2; while (ty - yaw < -Math.PI) ty += Math.PI * 2;
+  const from = camera.position.clone();
+  let ctrl = null;
+  if (n.dot(tmpV.copy(from).sub(c)) < 0) {
+    const side = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).normalize();
+    if (side.dot(tmpV.copy(from).sub(c)) < 0) side.negate();
+    ctrl = c.clone().addScaledVector(side, PW * 1.3).addScaledVector(n, fitDistance(single) * .4);
+  }
+  fly = { from, to, ctrl, y0: yaw, y1: ty, p0: pitch, p1: tp, t: 0, dur: reduce ? .01 : (ctrl ? 2.4 : 1.6) };
+  vel.set(0, 0, 0);
+}
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(ev) {
+  const b = renderer.domElement.getBoundingClientRect();
+  ndc.set((ev.clientX - b.left) / b.width * 2 - 1, -((ev.clientY - b.top) / b.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  for (const hit of ray.intersectObjects(sheetMeshes, false)) {
+    const p = hit.object.userData.page, ix = Math.min(MW - 1, hit.uv.x * MW | 0), iy = Math.min(MH - 1, (1 - hit.uv.y) * MH | 0);
+    if (p.alive[iy * MW + ix]) return { page: p, ix, iy, dist: hit.distance };
+  }
+  return null;
+}
+const TOUCH_DIST = 13;
+const isTop = sh => !sh.gone && (!sh.prev || sh.prev.gone);
+const ready = sh => sh.readT >= sh.need;
+const touchable = h => h && h.page.owner.found && h.dist < TOUCH_DIST && isTop(h.page) && ready(h.page);
+const touch = h => ignite(h.page, h.ix, h.iy, clock.elapsedTime);
+let down = null;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', ev => {
+  el.setPointerCapture(ev.pointerId);
+  const h = pick(ev);
+  const mode = touchable(h) && ev.pointerType !== 'mouse' ? 'touch' : 'look';
+  down = { lx: ev.clientX, ly: ev.clientY, moved: 0, mode, type: ev.pointerType };
+  if (mode === 'touch') touch(h);
+});
+let lastTouch = 0;
+el.addEventListener('pointermove', ev => {
+  if (down && down.mode === 'look') {
+    const dx = ev.clientX - down.lx, dy = ev.clientY - down.ly; down.lx = ev.clientX; down.ly = ev.clientY;
+    down.moved += Math.abs(dx) + Math.abs(dy);
+    fly = null;
+    yaw += dx * .0035;
+    if (down.type === 'touch') vel.addScaledVector(camera.getWorldDirection(tmpV), dy * .045);
+    else pitch = THREE.MathUtils.clamp(pitch + dy * .0035, -1.2, 1.2);
+    el.style.cursor = 'grabbing';
+    return;
+  }
+  const h = pick(ev);
+  el.style.cursor = touchable(h) ? 'crosshair' : (h ? 'pointer' : 'grab');
+  const now = performance.now();
+  if (touchable(h) && now - lastTouch > 120 && (!down ? ev.pointerType === 'mouse' : down.mode === 'touch')) { lastTouch = now; touch(h); }
+});
+el.addEventListener('pointerup', ev => {
+  if (down && down.mode === 'look' && down.moved < 6) { const h = pick(ev); if (h && !touchable(h)) { h.page.owner.found = true; updateCount(); flyTo(h.page.owner); } }
+  down = null; el.style.cursor = 'grab';
+});
+el.addEventListener('wheel', ev => { ev.preventDefault(); fly = null; vel.addScaledVector(camera.getWorldDirection(tmpV), -ev.deltaY * .012); }, { passive: false });
+addEventListener('keydown', ev => { if (intro.on) return; keys[ev.key.toLowerCase()] = true; if (ev.key.startsWith('Arrow')) ev.preventDefault(); });
+addEventListener('keyup', ev => { keys[ev.key.toLowerCase()] = false; });
+
+function rebuild(p) {
+  p.burning = false; p.gone = false; p.readT = 0; p.T.fill(Infinity);
+  p.dead = []; for (let k = 0; k < MW * MH; k++) if (p.inShape[k] && !p.alive[k]) p.dead.push(k);
+  for (let i = p.dead.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [p.dead[i], p.dead[j]] = [p.dead[j], p.dead[i]]; }
+  for (let k = 0; k < MW * MH; k++) if (p.alive[k]) { const mi = k * 4; p.maskData.data[mi] = p.maskData.data[mi + 1] = p.maskData.data[mi + 2] = 255; }
+  p.rebuilding = true; p.maskDirty = true;
+}
+document.getElementById('rebuildAll').addEventListener('click', () => pages.forEach(p => [p, ...p.stack].forEach(rebuild)));
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  pMat.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  courtMat.uniforms.uScale.value = pMat.uniforms.uScale.value;
+}
+addEventListener('resize', resize);
+
+const clock = new THREE.Clock();
+function makeSheet(drawable, seed) {
+  const { canvas, colors, words } = buildSpread(drawable, seed);
+  const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const mask = document.createElement('canvas'); mask.width = MW; mask.height = MH;
+  const mctx = mask.getContext('2d'); mctx.fillStyle = '#fff'; mctx.fillRect(0, 0, MW, MH);
+  const maskTex = new THREE.CanvasTexture(mask);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaMap: maskTex, transparent: true, alphaTest: .02, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(pageGeometry(seed), mat);
+  const inShape = new Uint8Array(MW * MH), alive = new Uint8Array(MW * MH), Wt = new Float32Array(MW * MH);
+  for (let k = 0; k < MW * MH; k++) {
+    inShape[k] = colors[k * 4 + 3] > 140 ? 1 : 0; alive[k] = inShape[k];
+    const x = k % MW, y = (k / MW) | 0;
+    const n = fbm(x * .035, y * .035, seed + 99), r = fbm(x * .12, y * .12, seed + 5);
+    Wt[k] = .35 + Math.pow(n, 3) * 9 + r * .8;
+  }
+  const sheet = { seed, mesh, mctx, maskTex, maskData: mctx.getImageData(0, 0, MW, MH), inShape, alive, Wt, T: new Float32Array(MW * MH).fill(Infinity), dead: [], colors, gone: false, readT: 0, need: Math.min(14, Math.max(2, words * .12)) };
+  mesh.userData.page = sheet;
+  return sheet;
+}
+const sheetMeshes = [];
+function init() {
+  entries.forEach((e, i) => {
+    const seed = 11 + i * 7;
+    const page = makeSheet(e, seed);
+    const mesh = page.mesh;
+    const L = layout[i]; mesh.position.set(...L.p); mesh.rotation.set(0, L.ry, L.rz);
+    if (e.single) mesh.position.x += PW / 4;
+    scene.add(mesh); sheetMeshes.push(mesh);
+    const label = document.createElement('div'); label.className = 'label';
+    label.innerHTML = '<b></b><br><span class="meta"></span>';
+    label.querySelector('b').textContent = e.title;
+    label.querySelector('.meta').textContent = [e.place, e.coords].filter(Boolean).join(', ');
+    document.body.appendChild(label);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'][i];
+    indexEl.appendChild(btn);
+    Object.assign(page, { e, label, btn, found: i === 0, base: mesh.position.clone(), phase: Math.random() * 6, owner: null, prev: null });
+    page.owner = page;
+    page.stack = (e.leaves || []).map((fn, k) => {
+      const leaf = makeSheet(fn, seed);
+      leaf.mesh.position.set(0, 0, -.05 * (k + 1));
+      mesh.add(leaf.mesh); sheetMeshes.push(leaf.mesh);
+      leaf.owner = page;
+      return leaf;
+    });
+    page.stack.forEach((leaf, k) => { leaf.prev = k ? page.stack[k - 1] : page; });
+    btn.addEventListener('click', () => page.found && flyTo(page));
+    pages.push(page);
+  });
+  resize(); updateCount(); layoutIntro();
+  document.getElementById('loading').remove();
+  requestAnimationFrame(loop);
+}
+
+const proj = new THREE.Vector3();
+function loop() {
+  if (window.__codaOn) { clock.getDelta(); requestAnimationFrame(loop); return; }
+  const rawDt = clock.getDelta(), dt = Math.min(rawDt, .05), t = clock.elapsedTime;
+  courtMat.uniforms.uTime.value = t;
+  if (intro.on) {
+    introStep(dt, t);
+  } else if (fly) {
+    fly.t = Math.min(1, fly.t + dt / fly.dur); const k = fly.t < .5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2;
+    if (fly.ctrl) { const u = 1 - k; camera.position.set(0, 0, 0).addScaledVector(fly.from, u * u).addScaledVector(fly.ctrl, 2 * u * k).addScaledVector(fly.to, k * k); }
+    else camera.position.lerpVectors(fly.from, fly.to, k); yaw = fly.y0 + (fly.y1 - fly.y0) * k; pitch = fly.p0 + (fly.p1 - fly.p0) * k;
+    if (fly.t >= 1) fly = null;
+  } else {
+    const f = camera.getWorldDirection(tmpV).clone(), r = new THREE.Vector3().crossVectors(f, camera.up).normalize();
+    const a = 22 * dt;
+    if (keys['arrowup'] || keys['w']) vel.addScaledVector(f, a);
+    if (keys['arrowdown'] || keys['s']) vel.addScaledVector(f, -a);
+    if (keys['a']) vel.addScaledVector(r, -a);
+    if (keys['d']) vel.addScaledVector(r, a);
+    if (keys['arrowleft']) yaw += 1.4 * dt;
+    if (keys['arrowright']) yaw -= 1.4 * dt;
+    if (keys['q']) vel.y -= a;
+    if (keys['e']) vel.y += a;
+    camera.position.addScaledVector(vel, dt); vel.multiplyScalar(Math.pow(.06, dt));
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y, GROUND + 1, 14);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -45, 45);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -105, 24);
+  }
+  if (!intro.on) camera.rotation.set(-pitch, yaw, 0);
+
+  let changed = false;
+  for (const p of pages) {
+    if (!reduce) { p.mesh.position.y = p.base.y + Math.sin(t * .35 + p.phase) * .12; p.mesh.rotation.x = Math.sin(t * .25 + p.phase) * .02; }
+    p.mesh.updateMatrixWorld();
+    const near = !intro.on && p.found && camera.position.distanceTo(p.mesh.position) < TOUCH_DIST;
+    for (const sh of [p, ...p.stack]) {
+      if (near && isTop(sh) && !sh.burning) { if (!ready(sh)) sh.readT += Math.min(rawDt, .25); else if (!reduce) shed(sh, dt); }
+      if (sh.burning) burnStep(sh, t);
+      if (sh.rebuilding) {
+        const n = Math.min(sh.dead.length, 2500), md = sh.maskData.data;
+        for (let i = 0; i < n; i++) { const k = sh.dead.pop(); sh.alive[k] = 1; const mi = k * 4; md[mi] = md[mi + 1] = md[mi + 2] = 255; }
+        sh.maskDirty = true; if (!sh.dead.length) sh.rebuilding = false;
+      }
+      if (sh.maskDirty) { sh.mctx.putImageData(sh.maskData, 0, 0); sh.maskTex.needsUpdate = true; sh.maskDirty = false; }
+    }
+    const dist = camera.position.distanceTo(p.mesh.position);
+    if (!intro.on && !p.found && dist < 12) { p.found = true; changed = true; }
+    proj.set(-PW / 2, PH / 2 + .3, 0).applyMatrix4(p.mesh.matrixWorld).project(camera);
+    const vis = p.found && proj.z < 1 && Math.abs(proj.x) < 1.3 && Math.abs(proj.y) < 1.3;
+    const op = vis ? THREE.MathUtils.clamp(1.4 - dist / 26, 0, 1) : 0;
+    p.label.style.opacity = op;
+    if (op > 0) { const s = THREE.MathUtils.clamp(9 / dist, .7, 1.15); p.label.style.transform = `translate(${(proj.x * .5 + .5) * innerWidth}px, ${(-proj.y * .5 + .5) * innerHeight - 36 * s}px) scale(${s})`; }
+  }
+  if (changed) updateCount();
+  stepParticles(dt, t);
+  dust.rotation.y = t * .004;
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+const fontsReady = document.fonts ? Promise.all([document.fonts.load(`400 40px "EB Garamond"`), document.fonts.load(`italic 400 40px "EB Garamond"`)]).catch(() => {}) : Promise.resolve();
+Promise.all([Promise.race([fontsReady, new Promise(r => setTimeout(r, 3000))]), imagesReady]).then(init);
+})();
+</script>
+<script>
+(() => {
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SECS = [
+  { text: 'For the last three years I have been dancing flamenco. In contemporary or modern dance, a piece is usually choreographed to music that is played the same way every time. Flamenco functions differently. It is a conversation between the dancer and the singer, the guitarist and the palmeros, who clap the rhythm from a row of wooden chairs.' },
+  { text: 'The bailaora marks the compás with her feet, heel and toe cracking against the boards, calling the guitar’s attention. The cantaor answers with a letra, shifting the dancer’s movement towards marking steps that are more quiet and elongated, her wrists turning slowly above her head.', photo: 'media/flam1.jpg' },
+  { text: 'Suddenly the bailaora picks up speed with her feet, the whole room holding their breath, until she wraps up the dance with angular turns and a sharp stomp.', fast: true },
+  { text: 'Because of the conversational nature of flamenco, no dance can happen twice, making it a truly ephemeral art. In the plazas of Sevilla and Granada, flamenco has always found an audience.' },
+  { text: 'These Andalusian squares were never planned as empty monuments. Their narrow streets open suddenly into shaded pockets with orange trees, benches and stone that hold the day’s heat. Flamenco dancers arrive at these plazas with their wooden boards and witch-like skirts and build a stage out of nothing.', photo: 'media/flam2.jpg', tall: true },
+  { text: 'In Sevilla they often perform under the arches of the Plaza de España, where the curved brick amplifies music and percussive footwork across the square. Dancers are constantly improvising, and not only with their footwork.', photo: 'media/flam3.jpg', tall: true },
+  { text: 'Michel de Certeau distinguished between the strategies of those who design and control space, and the tactics of those who must make do within it. Flamenco dancers are expert tacticians. They time their sets to shifting shade, choose arches for acoustics, lay down wooden boards over uneven stones and read the flow of people passing by.' },
+  { text: 'If these tactics are part of what makes ephemeral performance possible, how can we recognize the knowledge performers carry about acoustics, shade and crowds as a kind of expertise in how cities work?', last: true },
+];
+function phrases(t) {
+  const raw = t.match(/[^,.;:?]+[,.;:?]*\s*/g) || [t], out = [];
+  for (const r of raw) {
+    const prev = out[out.length - 1];
+    if (prev && prev.split(/\s+/).filter(Boolean).length < 3) out[out.length - 1] = prev + r; else out.push(r);
+  }
+  const last = out[out.length - 1];
+  if (out.length > 1 && last.split(/\s+/).filter(Boolean).length < 3) { out[out.length - 2] += last; out.pop(); }
+  return out;
+}
+
+/* dom */
+const root = document.getElementById('coda'), sc = root.querySelector('.cscroll'), cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
+const dotsEl = root.querySelector('.compas'), palBtn = root.querySelector('.cpal'), closeBtn = root.querySelector('.cclose');
+const ACC0 = [3, 6, 8, 10, 12];
+for (let b = 1; b <= 12; b++) { const i = document.createElement('i'); if (ACC0.includes(b)) i.className = 'acc'; dotsEl.appendChild(i); }
+const dots = [...dotsEl.children];
+const open = document.createElement('section'); open.className = 'cs first';
+open.innerHTML = '<div class="copen"><h2>Compás</h2><p>scroll</p></div>';
+sc.appendChild(open);
+let side = 0;
+const secs = SECS.map(s => {
+  const el = document.createElement('section');
+  el.className = 'cs' + (s.photo ? ' photo' : '') + (s.last ? ' last mid' : '') + (!s.last && side % 2 ? ' flip' : '');
+  side++;
+  const st = document.createElement('div'); st.className = 'cstick';
+  const p = document.createElement('p'); p.className = 'ctext' + (s.last ? ' cq' : '');
+  const ph = phrases(s.text).map(t => { const sp = document.createElement('span'); sp.className = 'ph'; sp.textContent = t; p.appendChild(sp); return sp; });
+  const wrap = document.createElement('div'); wrap.appendChild(p);
+  let fig = null, img = null, back = null;
+  if (s.last) { back = document.createElement('button'); back.type = 'button'; back.className = 'cback'; back.textContent = 'back to the zine'; back.addEventListener('click', close); wrap.appendChild(back); const src = document.createElement('button'); src.type = 'button'; src.className = 'cback in'; src.style.marginLeft = '1.6em'; src.textContent = 'sources'; src.addEventListener('click', () => window.__sources.open()); wrap.appendChild(src); }
+  st.appendChild(wrap);
+  if (s.photo) {
+    fig = document.createElement('figure'); fig.className = 'cfig' + (s.tall ? ' tall' : '');
+    img = document.createElement('img'); img.alt = ''; img.onload = () => fuzz(img); img.src = s.photo; fig.appendChild(img); st.appendChild(fig);
+  }
+  el.appendChild(st); sc.appendChild(el);
+  return { ...s, el, st, ph, fig, img, back, n: 0, photoIn: false };
+});
+
+function fuzz(img) {
+  if (img.dataset.fz) return; img.dataset.fz = 1;
+  const w = img.naturalWidth, h = img.naturalHeight, k = Math.max(w, h) / 620;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'destination-in'; g.filter = `blur(${5 * k}px)`; g.fillStyle = '#000';
+  const m = 9 * k, j = () => (Math.random() - .5) * 6 * k;
+  g.beginPath();
+  for (let t = 0; t <= 1.0001; t += .01) g.lineTo(m + t * (w - 2 * m), m + j());
+  for (let t = 0; t <= 1.0001; t += .01) g.lineTo(w - m + j(), m + t * (h - 2 * m));
+  for (let t = 1; t >= -.0001; t -= .01) g.lineTo(m + t * (w - 2 * m), h - m + j());
+  for (let t = 1; t >= -.0001; t -= .01) g.lineTo(m + j(), m + t * (h - 2 * m));
+  g.fill();
+  try { img.src = c.toDataURL('image/png'); } catch (e) {}
+}
+
+/* rhythm */
+let sprog = 0, ACC = ACC0, bpm = 165, beatPos = 0, beat = 12, pulse = 0, stompT = -9, flashT = 0, running = false, last = 0;
+function vary() {
+  ACC = ACC0.slice();
+  if (Math.random() < .5) ACC.push(Math.random() < .5 ? 1 : 11);
+  if (Math.random() < .35) ACC.splice(ACC.indexOf(8), 1);
+  ACC.sort((a, b) => a - b);
+  dots.forEach((d, i) => d.classList.toggle('acc', ACC.includes(i + 1)));
+}
+let tops = [];
+function measure() { tops = secs.map(s => s.el.offsetTop); }
+function activeIndex() {
+  const y = sc.scrollTop + innerHeight * .55; let a = -1;
+  for (let i = 0; i < tops.length; i++) if (tops[i] < y) a = i;
+  return a;
+}
+function reveal(s, k, jolt) { const sp = s.ph[k]; sp.classList.add('in'); if (jolt && !reduce) { sp.classList.remove('jolt'); void sp.offsetWidth; sp.classList.add('jolt'); } }
+function showPhoto(s) {
+  if (!s.fig || s.photoIn) return;
+  s.photoIn = true; s.fig.classList.add('in');
+  const ox = 15 + Math.random() * 70, oy = 15 + Math.random() * 70, t0 = performance.now(), dur = reduce ? 1 : 900;
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / dur), r = Math.pow(k, .8) * 150;
+    const m = `radial-gradient(circle at ${ox}% ${oy}%, #000 ${r}%, transparent ${r + 18}%)`;
+    s.fig.style.webkitMaskImage = s.fig.style.maskImage = k < 1 ? m : 'none';
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function onBeat(b) {
+  dots.forEach((d, i) => d.classList.toggle('on', i + 1 === b));
+  const acc = ACC.includes(b);
+  palma(acc, b === 12);
+  if (acc) pulse = 1;
+  const a = activeIndex();
+  secs.forEach((s, i) => { if (i < a) { s.ph.forEach(sp => sp.classList.add('in')); s.n = s.ph.length; if (s.fig) showPhoto(s); if (s.back) s.back.classList.add('in'); } });
+  if (a < 0) return;
+  const s = secs[a];
+  if (s.n < s.ph.length) {
+    const isLast = s.n === s.ph.length - 1;
+    if (s.fast && isLast) { if (b !== 12) return; reveal(s, s.n++, false); stomp(s); return; }
+    if (acc || b % 2 === 0 || s.fast) reveal(s, s.n++, acc);
+  } else if (s.fig && !s.photoIn && (b === 12 || (acc && Math.random() < .3))) showPhoto(s);
+  else if (s.back && !s.back.classList.contains('in')) s.back.classList.add('in');
+}
+function stomp(s) {
+  stompT = performance.now(); flashT = 1; golpe();
+  if (!reduce) { s.st.classList.remove('stomp'); void s.st.offsetWidth; s.st.classList.add('stomp'); }
+}
+
+/* palmas */
+let ac = null, soundOn = false, noise = null;
+function audio() {
+  if (ac) return ac;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  noise = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ac;
+}
+function palma(acc, remate) {
+  if (!soundOn || !ac) return;
+  const t = ac.currentTime + .005, vol = acc ? (remate ? .55 : .42) : .1;
+  for (let j = 0; j < (acc ? 3 : 1); j++) {
+    const src = ac.createBufferSource(); src.buffer = noise;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = acc ? 1500 + Math.random() * 500 : 900; f.Q.value = acc ? 1.1 : .7;
+    const g = ac.createGain(), t0 = t + j * .009 + Math.random() * .004;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol * (j ? .6 : 1), t0 + .002); g.gain.exponentialRampToValueAtTime(.001, t0 + (acc ? .09 : .05));
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t0, Math.random() * .2); src.stop(t0 + .12);
+  }
+}
+function golpe() {
+  if (!soundOn || !ac) return;
+  const t = ac.currentTime + .005, o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .18);
+  g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .4);
+  const src = ac.createBufferSource(); src.buffer = noise; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+  const g2 = ac.createGain(); g2.gain.setValueAtTime(.6, t); g2.gain.exponentialRampToValueAtTime(.001, t + .12);
+  src.connect(f); f.connect(g2); g2.connect(ac.destination); src.start(t); src.stop(t + .15);
+}
+palBtn.addEventListener('click', () => {
+  soundOn = !soundOn; palBtn.textContent = soundOn ? 'palmas off' : 'palmas on';
+  if (soundOn) { audio(); ac.resume && ac.resume(); }
+});
+
+/* plaza: a curved arcade as points */
+const P = [];
+(() => {
+  const R = 30, BAYS = 54, pill = .34, spring = 4.6, top1 = 8.2, top2 = 12.6, dth = Math.PI / BAYS;
+  const add = (th, rr, y, kind) => P.push(rr * Math.cos(th), y, -rr * Math.sin(th) + 4, th, kind);
+  for (let b = 0; b < BAYS; b++) {
+    const th0 = b * dth, wbay = R * dth, r = (wbay * (1 - pill)) / 2;
+    const n = Math.round(wbay * top2 * 11);
+    for (let i = 0; i < n; i++) {
+      const u = (Math.random() - .5) * wbay, y = Math.random() * top2, th = th0 + dth / 2 + u / R;
+      let hole = false;
+      if (y < top1) { hole = Math.abs(u) < r && (y < spring || (y - spring) ** 2 + u * u < r * r); }
+      else { const wy = y - top1; hole = Math.abs(u) < wbay * .16 && wy > 1.1 && wy < 3.2; }
+      if (!hole) add(th, R, y, 0);
+    }
+    for (let i = 0; i < wbay * 9; i++) add(th0 + Math.random() * dth, R + 3.2, Math.random() * top1, 1);
+    for (let i = 0; i < 22; i++) add(th0 + Math.random() * dth, R + Math.random() * 3.2, top1, 1);
+    for (let i = 0; i < 10; i++) add(th0 + Math.random() * dth, R, top2 + .25 + (i % 2) * .5, 0);
+  }
+  for (const th of [0, Math.PI]) for (let i = 0; i < 2600; i++) {
+    const s = Math.random() * 4 - 2, y = Math.random() * 34, face = Math.random() < .5;
+    const taper = y > 26 ? (34 - y) / 8 : 1;
+    const rr = R + 1.6 + (face ? s * taper : (Math.random() < .5 ? -2 : 2) * taper), dth2 = (face ? (Math.random() < .5 ? -2 : 2) * taper : s * taper) / R;
+    add(th + (th ? 1 : -1) * 2.5 / R + dth2, rr, y, 0);
+  }
+  for (let i = 0; i < 9000; i++) {
+    const rr = Math.sqrt(Math.random()) * (R - 1), th = Math.random() * Math.PI;
+    const ring = Math.abs(rr - (R - 7)) < .9;
+    add(th, rr, ring ? -.25 : 0, ring ? 3 : 2);
+  }
+  for (let i = 0; i < 1800; i++) { const th = Math.random() * Math.PI, rr = R - 7 + (Math.random() < .5 ? -1 : 1); add(th, rr, Math.random() * .5, 2); }
+})();
+const NP = P.length / 5, jit = new Float32Array(NP * 2);
+for (let i = 0; i < NP * 2; i++) jit[i] = Math.random() * 2 - 1;
+let img = null, buf = null, cw = 0, ch = 0;
+function size() {
+  const q = Math.min(1, 900 / Math.max(innerWidth, 1)); cw = Math.max(1, Math.round(innerWidth * q)); ch = Math.max(1, Math.round(innerHeight * q));
+  cv.width = cw; cv.height = ch; img = ctx.createImageData(cw, ch); buf = new Uint32Array(img.data.buffer);
+}
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function draw(t, prog) {
+  buf.fill(0xff000000);
+  const d = img.data;
+  const yaw = (reduce ? 0 : Math.sin(t * .05) * .06) + (prog - .5) * .7, pitch = -.06 + (reduce ? 0 : Math.sin(t * .07) * .015);
+  const cx = Math.sin(yaw) * -2, cz = 13 - prog * 8, cy = 1.7;
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const f = ch / (2 * Math.tan(.55)), hx = cw / 2, hy = ch / 2;
+  const shade = .2 + prog * 2.6 + (reduce ? 0 : Math.sin(t * .03) * .05);
+  const st = (performance.now() - stompT) / 1000, boom = st < .6 ? Math.pow(1 - st / .6, 2) : 0;
+  const glow = 1 + pulse * .22 + boom * .9;
+  for (let i = 0; i < NP; i++) {
+    const o = i * 5, kind = P[o + 4];
+    let x = P[o] - cx, y = P[o + 1] - cy, z = P[o + 2] - cz;
+    if (boom) { x += jit[i * 2] * boom * .6; y += Math.abs(jit[i * 2 + 1]) * boom * .5; }
+    const x1 = x * cyw - z * syw, z1 = x * syw + z * cyw;
+    const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    if (z2 > -.5) continue;
+    const px = hx + x1 / -z2 * f, py = hy - y1 / -z2 * f;
+    if (px < 0 || py < 0 || px >= cw - 1 || py >= ch - 1) continue;
+    const dist = -z2, th = P[o + 3];
+    const lit = sm(shade - .12, shade + .12, th);
+    let a = Math.min(1, 26 / dist) * (kind === 1 ? .45 : kind === 2 ? .38 : kind === 3 ? .55 : .85) * glow;
+    const r = (60 + 190 * lit) * a, g = (70 + 170 * lit) * a, b = (95 + 130 * lit) * a;
+    let k = ((py | 0) * cw + (px | 0)) * 4;
+    d[k] += r; d[k + 1] += g; d[k + 2] += b;
+    if (dist < 10) { k += 4; d[k] += r * .7; d[k + 1] += g * .7; d[k + 2] += b * .7; k += cw * 4 - 4; d[k] += r * .7; d[k + 1] += g * .7; d[k + 2] += b * .7; }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function progress() { const m = sc.scrollHeight - sc.clientHeight; return m > 0 ? sc.scrollTop / m : 0; }
+function frame(now) {
+  if (!running) return;
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const a = activeIndex(), s = secs[a];
+  const target = s && s.fast && s.n < s.ph.length ? 260 : 165;
+  bpm += (target - bpm) * Math.min(1, dt * (target > bpm ? 1.2 : 3));
+  beatPos += dt * bpm / 60;
+  if (beatPos >= 1) { beatPos -= Math.floor(beatPos); beat = beat % 12 + 1; onBeat(beat); }
+  pulse *= Math.exp(-dt * 7);
+  sprog += (progress() - sprog) * Math.min(1, dt * 4);
+  draw(now / 1000, sprog);
+  requestAnimationFrame(frame);
+}
+function openCoda() {
+  vary(); sprog = 0;
+  secs.forEach(s => { s.n = 0; s.photoIn = false; s.ph.forEach(sp => sp.classList.remove('in', 'jolt')); if (s.fig) { s.fig.classList.remove('in'); } if (s.back) s.back.classList.remove('in'); });
+  root.hidden = false; size(); measure(); sc.scrollTop = 0; window.__codaOn = true;
+  requestAnimationFrame(() => root.classList.add('on'));
+  document.getElementById('endcue').classList.remove('on');
+  running = true; last = performance.now(); beat = 12; beatPos = 0; requestAnimationFrame(frame);
+  closeBtn.focus({ preventScroll: true });
+}
+function close() {
+  root.classList.remove('on'); window.__codaOn = false;
+  setTimeout(() => { if (!root.classList.contains('on')) { root.hidden = true; running = false; } }, 1400);
+}
+closeBtn.addEventListener('click', close);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) close(); });
+addEventListener('resize', () => { if (!root.hidden) { size(); measure(); } });
+document.getElementById('codaOpen').addEventListener('click', openCoda);
+window.__coda = { open: openCoda, close, secs };
+})();
+</script>
+<script>
+(() => {
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SECS = [
+  { text: 'What these spaces leave behind is far more than a physical legacy. It’s the skills learned, businesses started, institutions formed, and the new beliefs about what an overlooked space can mean. When we take a step back and consider all of them together, they show us that temporary spaces can leave a stronger impact than physical ones, especially when it becomes a recurrent part of the community’s identity.' },
+  { text: 'Planning scholarship is somewhat split on this topic. Advocates treat temporary use as a prototype for long term change, as well as a bringing life to spaces that have otherwise been neglected. But critics point out that pop-up style programming on undervalued land is a precursor to gentrification, serving as the marketing phase of development. In his 2025 piece, Ferreri notes the uneasy line between “pioneering” temporary users and the gentrification frontier described by Neil Smith. The six case studies we discussed support both of these realities. The difference often comes down to who holds what remains.' },
+  { tag: 'No. 01  La Petatera', img: 'media/petatera-aerial.jpg', text: 'Though we often imagine ephemeral events as disappearing forever, the most impactful are often the ones that becoming a recurring part of the community. La Petatera has been raised by hand every year since 185, and after each festival its pieces return to 67 local families who become the stewards of the space. The ring will never decay, it does not stand long enough to do so. But it can be forgotten. Instead its become deeply intertwined with the community, and its legacy is carried on year after year.' },
+  { tag: 'No. 02  Queens Night Market', img: 'media/qnm1.jpg', text: 'The Queens Night Market works similarly, but through commerce. Since 2015 it has drawn about 4 million visitors and helped grow the visibility of countless businesses. Its legacy is much more physical, as the vendors there expand their footprint and cement themselves into the city they bring a piece of the market with them.' },
+  { tag: 'No. 04  Folly for a Flyover', img: 'media/folly1.jpg', text: 'On the other hand, one-off style events that disappear completely carry a different weight. They have the ability to create meaningful memories and represent a vital component of cultural planning in a city, but they control very little of what follows them. Assemble built Folly for a Flyover from reclaimed materials with volunteers. Over nine weeks in 2011, it drew 40,000 people to a neglected highway underpass. The London Legacy Development Corporation then funded permanent public space on the site, because they saw just how impactful these events can be.' },
+  { tag: 'No. 05  En Garde Arts', img: 'media/eg2.jpg', text: 'En Garde Arts, which staged 22 site specific productions in New York from 1985 to 1998, left almost no physical trace by design. What remains now is a new theatrical form, a generation of careers, and a collective memory that can never be re-witnessed. Its recent history shows us, though, how the city has closed around it. After being revived post 9/11, it had to face the new reality of public space in a city like New York, with its most recent year’s events opening in a private apartment.' },
+  { tag: 'No. 06  Governors Island', img: 'media/gi1.jpg', text: 'The institutional cases turn temporariness into a strategy. Governors Island’s twenty seasons of festivals built a public attachment that helped legitimize a 2021 rezoning of the island. The festivals were incredible celebrations of community, while also activating the land both socially and economically until its permanent use was determined.' },
+  { tag: 'No. 03  Under the K Bridge', img: 'media/kb2.jpg', text: 'Under the K bridge has begun using ticket revenue to help fund parks across North Brooklyn, creating a revenue stream for cultural spaces that wouldn’t have existed were it not for this previously neglected underpass.' },
+  { img: 'media/petatera-ring.jpg', last: true, text: 'This all begs the question, which of these has a stronger impact on its city? When it comes to perception, a one-off event like Folly is likely to leave a lasting mark on those who are lucky enough to witness it. But one-off events can fade away as time progresses, leaving little value for the space they created or the community they brought together. Meanwhile, recurring events that cement themselves into the fabric of a city, like La Petetera, often carry a much stronger long term impact, and leave a legacy that is difficult to quantify.' },
+];
+
+const root = document.getElementById('remains'), sc = root.querySelector('.cscroll'), cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
+const open = document.createElement('section'); open.className = 'cs first';
+open.innerHTML = '<div class="copen"><h2>What remains</h2><p>scroll</p></div>';
+sc.appendChild(open);
+const N = 16000;
+let photoIdx = 0;
+const secs = SECS.map((s, i) => {
+  const el = document.createElement('section');
+  const side = s.img ? (photoIdx++ % 2) : 0;
+  el.className = 'cs rs' + (s.img ? (side ? ' flip' : '') : ' mid') + (s.last ? ' last' : '');
+  const st = document.createElement('div'); st.className = 'cstick';
+  const wrap = document.createElement('div'); wrap.className = 'rwrap';
+  if (s.tag) { const t = document.createElement('div'); t.className = 'rtag'; t.textContent = s.tag; wrap.appendChild(t); }
+  const p = document.createElement('p'); p.className = 'ctext'; p.textContent = s.text; wrap.appendChild(p);
+  if (s.last) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cback in'; b.textContent = 'continue to compás'; b.addEventListener('click', toCoda); wrap.appendChild(b); }
+  st.appendChild(wrap);
+  if (s.img) { const hole = document.createElement('div'); hole.className = 'rhole'; st.appendChild(hole); }
+  el.appendChild(st); sc.appendChild(el);
+  const rec = { ...s, el, p: wrap, side, pts: null };
+  if (s.img) {
+    const im = new Image();
+    im.onload = () => {
+      const a = im.width / im.height, gw = Math.round(Math.sqrt(N * a)), gh = Math.round(N / gw);
+      const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data, pts = new Float32Array(N * 5);
+      for (let k = 0; k < N; k++) {
+        const j = k < gw * gh ? k : (Math.random() * gw * gh) | 0, x = j % gw, y = (j / gw) | 0;
+        pts[k * 5] = (x + Math.random()) / gw; pts[k * 5 + 1] = (y + Math.random()) / gh;
+        pts[k * 5 + 2] = d[j * 4]; pts[k * 5 + 3] = d[j * 4 + 1]; pts[k * 5 + 4] = d[j * 4 + 2];
+      }
+      rec.pts = pts; rec.aspect = a;
+    };
+    im.src = s.img;
+  }
+  return rec;
+});
+
+/* particles */
+const pos = new Float32Array(N * 2), col = new Float32Array(N * 3), spd = new Float32Array(N), home = new Float32Array(N * 2);
+let cw = 0, ch = 0, img = null, buf = null, running = false, last = 0, cur = -2;
+function size() {
+  const q = Math.min(1, 900 / Math.max(innerWidth, 1)); cw = Math.max(1, Math.round(innerWidth * q)); ch = Math.max(1, Math.round(innerHeight * q));
+  cv.width = cw; cv.height = ch; img = ctx.createImageData(cw, ch); buf = new Uint32Array(img.data.buffer);
+}
+function scatter() {
+  for (let k = 0; k < N; k++) {
+    home[k * 2] = Math.random(); home[k * 2 + 1] = Math.random();
+    pos[k * 2] = home[k * 2] * cw; pos[k * 2 + 1] = home[k * 2 + 1] * ch;
+    col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = 120; spd[k] = .6 + Math.random() * 1.8;
+  }
+}
+let tops = [];
+function measure() { tops = secs.map(s => s.el.offsetTop); }
+function activeIndex() {
+  const y = sc.scrollTop + innerHeight * .6; let a = -1;
+  for (let i = 0; i < tops.length; i++) if (tops[i] < y) a = i;
+  return a;
+}
+function box(s) {
+  const narrow = cw < 760;
+  if (narrow) { const w = cw * .92, h = Math.min(ch * .5, w / s.aspect); const ww = h * s.aspect; return { x: (cw - ww) / 2, y: ch * .9 - h, w: ww, h }; }
+  const maxW = cw * .42, maxH = ch * .62;
+  let w = maxW, h = w / s.aspect; if (h > maxH) { h = maxH; w = h * s.aspect; }
+  const x = s.side ? cw * .06 : cw * .94 - w;
+  return { x, y: ch * .18, w, h };
+}
+function frame(now) {
+  if (!running) return;
+  const dt = Math.min(.05, (now - last) / 1000), t = now / 1000; last = now;
+  const a = activeIndex(), s = secs[a], on = s && s.pts ? s : null;
+  if (a !== cur) {
+    cur = a;
+    for (let k = 0; k < N; k++) { pos[k * 2] += (Math.random() - .5) * 60; pos[k * 2 + 1] += (Math.random() - .5) * 60; spd[k] = .5 + Math.random() * 2.2; }
+  }
+  buf.fill(0xff000000);
+  const d = img.data, B = on ? box(on) : null, narrow = cw < 760;
+  for (let k = 0; k < N; k++) {
+    let tx, ty, tr, tg, tb;
+    if (B) {
+      const o = k * 5; tx = B.x + on.pts[o] * B.w; ty = B.y + on.pts[o + 1] * B.h;
+      const f = narrow ? .5 : 1.25; tr = on.pts[o + 2] * f; tg = on.pts[o + 3] * f; tb = on.pts[o + 4] * f;
+    } else {
+      tx = home[k * 2] * cw + Math.sin(t * .2 + k) * 20; ty = home[k * 2 + 1] * ch + Math.cos(t * .17 + k * 1.3) * 20; tr = tg = tb = 70;
+    }
+    const kk = reduce ? 1 : 1 - Math.exp(-dt * spd[k] * 1.6);
+    let x = pos[k * 2], y = pos[k * 2 + 1];
+    const dx = tx - x, dy = ty - y, far = Math.min(1, Math.hypot(dx, dy) / 300);
+    if (!reduce) { x += Math.sin(y * .012 + t * .7 + k) * far * 2.2; y += Math.cos(x * .012 + t * .6) * far * 2.2; }
+    x += dx * kk; y += dy * kk; pos[k * 2] = x; pos[k * 2 + 1] = y;
+    const ck = 1 - Math.exp(-dt * 2.5);
+    col[k * 3] += (tr - col[k * 3]) * ck; col[k * 3 + 1] += (tg - col[k * 3 + 1]) * ck; col[k * 3 + 2] += (tb - col[k * 3 + 2]) * ck;
+    if (x < 0 || y < 0 || x >= cw - 1 || y >= ch - 1) continue;
+    const r = col[k * 3], g = col[k * 3 + 1], b = col[k * 3 + 2];
+    let i = ((y | 0) * cw + (x | 0)) * 4;
+    d[i] = Math.max(d[i], r); d[i + 1] = Math.max(d[i + 1], g); d[i + 2] = Math.max(d[i + 2], b);
+    i += 4; d[i] = Math.max(d[i], r * .8); d[i + 1] = Math.max(d[i + 1], g * .8); d[i + 2] = Math.max(d[i + 2], b * .8);
+    i += cw * 4 - 4; d[i] = Math.max(d[i], r * .8); d[i + 1] = Math.max(d[i + 1], g * .8); d[i + 2] = Math.max(d[i + 2], b * .8);
+  }
+  ctx.putImageData(img, 0, 0);
+  requestAnimationFrame(frame);
+}
+function openRemains() {
+  root.hidden = false; size(); measure(); scatter(); cur = -2; sc.scrollTop = 0; window.__codaOn = true;
+  requestAnimationFrame(() => root.classList.add('on'));
+  document.getElementById('endcue').classList.remove('on');
+  running = true; last = performance.now(); requestAnimationFrame(frame);
+  root.querySelector('.cclose').focus({ preventScroll: true });
+}
+function closeRemains(keep) {
+  root.classList.remove('on'); if (!keep) window.__codaOn = false;
+  setTimeout(() => { if (!root.classList.contains('on')) { root.hidden = true; running = false; } }, 1400);
+}
+function toCoda() { window.__coda.open(); closeRemains(true); }
+root.querySelector('.cclose').addEventListener('click', () => closeRemains());
+addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) closeRemains(); });
+addEventListener('resize', () => { if (!root.hidden) { size(); measure(); } });
+document.getElementById('remainsOpen').addEventListener('click', openRemains);
+document.querySelector('#endcue button').addEventListener('click', openRemains);
+addEventListener('zine:end', () => setTimeout(() => document.getElementById('endcue').classList.add('on'), 1800));
+window.__remains = { open: openRemains, close: closeRemains, secs };
+const srcEl = document.getElementById('sources');
+function openSources() { window.__coda.close(); closeRemains(true); srcEl.hidden = false; srcEl.querySelector('.cscroll').scrollTop = 0; window.__codaOn = true; requestAnimationFrame(() => srcEl.classList.add('on')); }
+function closeSources() { srcEl.classList.remove('on'); window.__codaOn = false; setTimeout(() => { if (!srcEl.classList.contains('on')) srcEl.hidden = true; }, 1400); }
+document.getElementById('sourcesOpen').addEventListener('click', openSources);
+document.getElementById('sourcesClose').addEventListener('click', closeSources);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !srcEl.hidden) closeSources(); });
+window.__sources = { open: openSources };
+})();
+</script>
+
+</body>
+</html>
